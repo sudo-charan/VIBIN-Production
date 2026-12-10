@@ -1,6 +1,10 @@
 name: Import VIBIN source archive
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'imports/VIBIN-Expo-GitHub-build-prepared.zip'
 
 permissions:
   contents: write

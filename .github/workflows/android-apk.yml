@@ -52,6 +52,8 @@ jobs:
   build-apk:
     if: github.event_name == 'workflow_dispatch'
     needs: validate
+    permissions:
+      contents: write  # save EAS app linkage to this repository
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -61,15 +63,44 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Check Expo authentication and EAS linkage
+      - name: Link Expo EAS project if needed
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CI: '1'
         run: |
-          test -n "$EXPO_TOKEN" || { echo "::error::Set EXPO_TOKEN as a GitHub Actions secret"; exit 1; }
+          set -euo pipefail
+          test -n "$EXPO_TOKEN" || { echo "::error::Configure EXPO_TOKEN as a GitHub Actions secret"; exit 1; }
+          # An Android package identifier is required for a non-interactive EAS build.
+          # This is reserved for preview builds; review the identifier before Play Store distribution.
           node - <<'NODE'
-          const app = require('./app.json').expo;
-          if (!app?.extra?.eas?.projectId) throw Error('Link the Expo project and commit extra.eas.projectId');
+          const fs=require('fs');
+          const raw=JSON.parse(fs.readFileSync('app.json','utf8'));
+          if(!raw.expo?.android) throw Error('Missing Expo android configuration');
+          if(!raw.expo.android.package){
+            raw.expo.android.package='com.sudocharan.vibin';
+            fs.writeFileSync('app.json',JSON.stringify(raw,null,2)+'\n');
+          }
           NODE
+          if ! node -e "process.exit(require('./app.json').expo?.extra?.eas?.projectId ? 0 : 1)"; then
+            # Expo documents non-interactive initialization with a CI token.
+            npx --yes eas-cli@latest init --force --non-interactive
+          fi
+          node - <<'NODE'
+          const app=require('./app.json').expo;
+          if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(app?.extra?.eas?.projectId??'')){
+            throw Error('EAS project ID was not established');
+          }
+          if(!app.android?.package)throw Error('Android package ID is missing');
+          NODE
+          # Save the project ID / preview package name as application configuration,
+          # without committing credentials or environment values.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- app.json; then
+            git add app.json
+            git commit -m "chore: link VIBIN to Expo EAS for Android preview builds"
+            git push origin HEAD:main
+          fi
       - name: Build APK through Expo EAS
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

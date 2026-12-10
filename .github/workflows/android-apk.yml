@@ -1,0 +1,108 @@
+name: VIBIN Android APK (EAS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'components/**'
+      - 'lib/**'
+      - 'assets/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'app.json'
+      - 'eas.json'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vibin-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Ensure application source is imported
+        run: |
+          test -f package.json || { echo "::error::VIBIN application source has not been imported yet"; exit 1; }
+          test -f package-lock.json || { echo "::error::Missing package-lock.json"; exit 1; }
+          test -f app.json || { echo "::error::Missing app.json"; exit 1; }
+      - name: Install reproducible dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Syntax, imports and code checks
+        run: |
+          npm run check:syntax
+          npm run check:imports
+          npm run typecheck
+          npm run lint
+          npm test -- --ci
+      - name: Check Expo dependencies
+        run: npx expo install --check
+
+  build-apk:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Check Expo authentication and EAS linkage
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          test -n "$EXPO_TOKEN" || { echo "::error::Set EXPO_TOKEN as a GitHub Actions secret"; exit 1; }
+          node - <<'NODE'
+          const app = require('./app.json').expo;
+          if (!app?.extra?.eas?.projectId) throw Error('Link the Expo project and commit extra.eas.projectId');
+          NODE
+      - name: Build APK through Expo EAS
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          EXPO_PUBLIC_VIBIN_BACKEND_ENV: production
+          EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF: neuicyvxcsntpiazbjlr
+          CI: '1'
+        run: |
+          test -n "$EXPO_PUBLIC_SUPABASE_URL" || { echo "::error::Set EXPO_PUBLIC_SUPABASE_URL as an Actions variable"; exit 1; }
+          test -n "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" || { echo "::error::Set EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY as an Actions variable"; exit 1; }
+          npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait --json > eas-build.json
+          node - <<'NODE'
+          const fs=require('fs'); const raw=JSON.parse(fs.readFileSync('eas-build.json','utf8'));
+          const build=Array.isArray(raw)?raw[0]:raw;
+          if(build?.status!=='finished'||!build?.artifacts?.buildUrl) throw Error('EAS did not report a finished build with an artifact');
+          const url=new URL(build.artifacts.buildUrl);
+          if(url.protocol!=='https:') throw Error('Unsafe APK URL');
+          fs.writeFileSync('apk-url.txt',url.href);
+          NODE
+          curl --fail --location --retry 3 --output VIBIN-preview.apk "$(cat apk-url.txt)"
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("VIBIN-preview.apk") as z:
+              files=set(z.namelist())
+              assert "AndroidManifest.xml" in files, "Missing Android manifest"
+              assert any(f.endswith(".dex") for f in files), "Missing Android executable bytecode"
+          print("Verified Android APK container")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: VIBIN-preview-APK
+          path: VIBIN-preview.apk
+          retention-days: 14
+          if-no-files-found: error

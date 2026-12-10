@@ -1,0 +1,35 @@
+name: Dispatch VIBIN push notifications
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vibin-push-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch pending push notifications
+        env:
+          VIBIN_PUSH_DISPATCH_SECRET: ${{ secrets.VIBIN_PUSH_DISPATCH_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$VIBIN_PUSH_DISPATCH_SECRET" ]]; then
+            echo "::error::Configure VIBIN_PUSH_DISPATCH_SECRET in GitHub Actions secrets and Supabase Edge Function secrets."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --max-time 45 --retry 2 --retry-delay 2 \
+            -X POST \
+            -H "x-vibin-dispatch-secret: $VIBIN_PUSH_DISPATCH_SECRET" \
+            "https://neuicyvxcsntpiazbjlr.supabase.co/functions/v1/dispatch-push" \
+            -o /dev/null

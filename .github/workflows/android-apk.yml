@@ -28,15 +28,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
       - name: Ensure application source is imported
         run: |
           test -f package.json || { echo "::error::VIBIN application source has not been imported yet"; exit 1; }
           test -f package-lock.json || { echo "::error::Missing package-lock.json"; exit 1; }
           test -f app.json || { echo "::error::Missing app.json"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
       - name: Install reproducible dependencies
         run: npm ci --no-audit --no-fund
       - name: Syntax, imports and code checks

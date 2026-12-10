@@ -63,6 +63,8 @@ jobs:
                       shutil.copyfileobj(src,dst)
               print(f'Imported {len(paths)} files; preserved repository workflows and README')
           PY
+      - name: Remove the transient ZIP after unpacking
+        run: rm -f imports/VIBIN-Expo-GitHub-build-prepared.zip
       - name: Regenerate npm dependency lockfile
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Validate npm lockfile

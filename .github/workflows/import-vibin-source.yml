@@ -47,6 +47,8 @@ jobs:
                       continue
                   if rel.parts[0] == '.github':
                       continue  # keep committed workflows as source of truth
+                  if str(rel)=='supabase/functions/dispatch-push/index.ts' and pathlib.Path(rel).exists():
+                      continue  # preserve audited live push worker when importing older ZIP
                   if rel.name == 'README.md':
                       continue  # keep repository README
                   if rel.name.startswith('.env') and not rel.name.endswith('.example'):

@@ -51,3 +51,17 @@ This repository includes [Dispatch VIBIN push notifications](https://github.com/
 ## Security
 
 This repository is currently **public**. Treat all uploaded app code, migrations, documentation and binary assets as public information. Never include production user exports, private credentials, service-role keys or real `.env` files. Before a public launch, finish retention-aware account erasure, privileged RPC review, and device testing.
+
+## Backend source and security checks (verified)
+
+The **mobile application source** is not imported yet, but current production Supabase Edge Function sources are tracked in this repository:
+
+- `supabase/functions/delete-account/index.ts` — password-confirmed deletion *request* only; final account erasure is not implemented.
+- `supabase/functions/member-avatar/index.ts` — private member photo access through authorized activity context.
+- `supabase/functions/dispatch-push/index.ts` — deployed as live version 2; stops dispatch for inactive accounts, removes invalid Expo device addresses, and retries failed push provider tickets.
+
+The [weekly anonymous security smoke workflow](https://github.com/sudo-charan/VIBIN-Production/actions/workflows/supabase-security-smoke.yml) checks fail-closed behavior without server secrets. **It is committed but has not been demonstrated passing in a GitHub Actions run.**
+
+Supabase API URL and `sb_publishable_...` key are public client configuration and were checked against the connected production project. Never obtain or commit a secret/service-role key for mobile use. Service-role credentials stay in the protected Supabase Edge Function environment.
+
+The source import workflow preserves the three committed Edge Function files rather than overwriting them with older ZIP versions.

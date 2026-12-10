@@ -92,26 +92,41 @@ jobs:
           }
           if(!app.android?.package)throw Error('Android package ID is missing');
           NODE
-          # Save the project ID / preview package name as application configuration,
-          # without committing credentials or environment values.
+          # Expo cloud builders need public app configuration in eas.json;
+          # environment variables set only on this GitHub runner are not enough.
+          # The example file must contain public publishable configuration only.
+          node - <<'NODE'
+          const fs=require('fs');
+          const entries=Object.fromEntries(
+            fs.readFileSync('.env.production.example','utf8').split(/\r?\n/)
+              .filter(line => /^EXPO_PUBLIC_[A-Z0-9_]+=/.test(line))
+              .map(line => { const ix=line.indexOf('=');return [line.slice(0,ix),line.slice(ix+1).trim()]; })
+          );
+          const required=['EXPO_PUBLIC_SUPABASE_URL','EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY','EXPO_PUBLIC_VIBIN_BACKEND_ENV','EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF'];
+          for(const name of required)if(!entries[name])throw Error('Missing public build variable: '+name);
+          const url=new URL(entries.EXPO_PUBLIC_SUPABASE_URL);
+          if(url.protocol!=='https:'||url.hostname!=='neuicyvxcsntpiazbjlr.supabase.co'
+             ||entries.EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF!=='neuicyvxcsntpiazbjlr'
+             ||entries.EXPO_PUBLIC_VIBIN_BACKEND_ENV!=='production')
+            throw Error('Unexpected Supabase target: aborting build');
+          const eas=JSON.parse(fs.readFileSync('eas.json','utf8'));
+          if(eas.build?.preview?.android?.buildType!=='apk')throw Error('Preview profile must build APK');
+          eas.build.preview.env=Object.fromEntries(required.map(name=>[name,entries[name]]));
+          fs.writeFileSync('eas.json',JSON.stringify(eas,null,2)+'\n');
+          NODE
+          # Save non-secret EAS app linkage and preview environment config.
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet -- app.json; then
-            git add app.json
-            git commit -m "chore: link VIBIN to Expo EAS for Android preview builds"
+          if ! git diff --quiet -- app.json eas.json; then
+            git add app.json eas.json
+            git commit -m "chore: link VIBIN EAS and persist public preview build configuration"
             git push origin HEAD:main
           fi
       - name: Build APK through Expo EAS
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
-          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-          EXPO_PUBLIC_VIBIN_BACKEND_ENV: production
-          EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF: neuicyvxcsntpiazbjlr
           CI: '1'
         run: |
-          test -n "$EXPO_PUBLIC_SUPABASE_URL" || { echo "::error::Set EXPO_PUBLIC_SUPABASE_URL as an Actions variable"; exit 1; }
-          test -n "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" || { echo "::error::Set EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY as an Actions variable"; exit 1; }
           npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait --json > eas-build.json
           node - <<'NODE'
           const fs=require('fs'); const raw=JSON.parse(fs.readFileSync('eas-build.json','utf8'));

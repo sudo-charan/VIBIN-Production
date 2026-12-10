@@ -1,0 +1,80 @@
+name: Import VIBIN source archive
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify and unpack VIBIN source
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile, shutil, sys
+          archive=pathlib.Path('imports/VIBIN-Expo-GitHub-build-prepared.zip')
+          if not archive.is_file():
+              sys.exit('Upload the verified source ZIP to imports/VIBIN-Expo-GitHub-build-prepared.zip before running import.')
+          if archive.stat().st_size > 20_000_000:
+              sys.exit('ZIP archive too large')
+          with zipfile.ZipFile(archive) as z:
+              members=z.infolist()
+              if len(members)>1000 or sum(i.file_size for i in members)>100_000_000:
+                  sys.exit('Unexpectedly large archive')
+              paths=[]
+              for info in members:
+                  raw=pathlib.PurePosixPath(info.filename)
+                  if raw.is_absolute() or '..' in raw.parts or '\\' in info.filename:
+                      sys.exit('Unsafe archive path: '+info.filename)
+                  if not raw.parts or raw.parts[0]!='vibin_src':
+                      sys.exit('Unexpected archive root: '+info.filename)
+                  rel=pathlib.Path(*raw.parts[1:])
+                  if not rel.parts or info.is_dir():
+                      continue
+                  if any(p in ('.git','node_modules','.expo','.eas','__MACOSX') for p in rel.parts):
+                      continue
+                  if rel.parts[0] == '.github':
+                      continue  # keep committed workflows as source of truth
+                  if rel.name == 'README.md':
+                      continue  # keep repository README
+                  if rel.name.startswith('.env') and not rel.name.endswith('.example'):
+                      sys.exit('Refusing to import a real environment file: '+str(rel))
+                  if rel.suffix.lower() in ('.pem','.p12','.p8','.jks','.keystore','.key'):
+                      sys.exit('Refusing to import possible credential file: '+str(rel))
+                  if info.external_attr >> 16 & 0o170000 == 0o120000:
+                      sys.exit('Refusing symlink: '+str(rel))
+                  paths.append((info,str(rel)))
+              if not any(rel=='package.json' for _,rel in paths):
+                  sys.exit('No package.json in VIBIN archive')
+              if not any(rel=='app.json' for _,rel in paths):
+                  sys.exit('No app.json in VIBIN archive')
+              for info,rel in paths:
+                  target=pathlib.Path(rel)
+                  target.parent.mkdir(parents=True,exist_ok=True)
+                  with z.open(info) as src,target.open('wb') as dst:
+                      shutil.copyfileobj(src,dst)
+              print(f'Imported {len(paths)} files; preserved repository workflows and README')
+          PY
+      - name: Regenerate npm dependency lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Validate npm lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Commit imported source and regenerated lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "feat: import VIBIN application source and restore npm lockfile"
+          git push origin HEAD:main

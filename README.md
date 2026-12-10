@@ -14,8 +14,8 @@ The latest source snapshot is `VIBIN-Expo-GitHub-build-prepared.zip` from the pr
 
 1. Import and review the mobile app source into the repository root, excluding local `.env` files, service-role credentials and signing keys.
 2. Repair and commit `package-lock.json` to match `package.json` (including `expo-notifications`) and verify Expo SDK package compatibility.
-3. Configure an Expo EAS project and commit the actual project ID in `app.json` (`expo.extra.eas.projectId`). Never invent the ID.
-4. In GitHub, configure the `EXPO_TOKEN` Actions secret. Configure non-secret Actions variables `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Never store Supabase service-role keys in source or app environment variables.
+3. The APK workflow initializes or links Expo EAS using the GitHub `EXPO_TOKEN` secret if `expo.extra.eas.projectId` is missing, then commits the returned project ID. Never invent the ID.
+4. In GitHub, configure the `EXPO_TOKEN` Actions secret. The workflow copies only verified public Supabase configuration from `.env.production.example` into the EAS preview build environment; it does **not** require GitHub Supabase Actions variables. Never store Supabase service-role keys in source or app environments.
 5. Run the [Android APK workflow](.github/workflows/android-apk.yml) manually, then inspect the logs and download its `VIBIN-preview-APK` artifact after a verified successful build.
 6. Test sign-in, hosting, membership approval, chat, private avatars, reminders and push on real Android devices. Account deletion currently stages a request; complete erasure is not yet implemented.
 
@@ -33,14 +33,14 @@ The full VIBIN application archive has **not yet been uploaded to GitHub**. Use 
 
 1. Download the verified `VIBIN-Expo-GitHub-build-prepared.zip` artifact provided in the project conversation.
 2. Open [Upload files](https://github.com/sudo-charan/VIBIN-Production/upload/main), choose or create an `imports` directory, and commit the ZIP to **exactly** `imports/VIBIN-Expo-GitHub-build-prepared.zip`. GitHub's browser uploader may not let you create folders directly; if so, first create a harmless `imports/.gitkeep` file.
-3. Open [Import VIBIN source archive](https://github.com/sudo-charan/VIBIN-Production/actions/workflows/import-vibin-source.yml) and select **Run workflow** on `main`.
+3. The ZIP upload on `main` automatically triggers [Import VIBIN source archive](https://github.com/sudo-charan/VIBIN-Production/actions/workflows/import-vibin-source.yml). If the push does not trigger it, open the link and select **Run workflow**.
 4. The importer checks archive paths/credential exclusions, extracts files to the repository root, regenerates the npm lockfile online, verifies `npm ci`, deletes the uploaded ZIP, and commits the imported project. The workflow will report installation/version errors; those must be fixed before proceeding.
 5. Check that `package.json`, `app.json`, `app/(tabs)/index.tsx`, and `package-lock.json` appear at the repository root. Then run the code checks. Do not assume the import succeeded merely because the ZIP uploaded.
 
 ## Connecting Expo and producing an APK
 
-- Link this exact source repository to your Expo EAS project, and run `eas init` once in the app directory to obtain the real `expo.extra.eas.projectId`. Commit the ID into `app.json`. The GitHub/Expo plugins currently cannot create that project for you.
-- Configure `EXPO_TOKEN` as a protected repository Actions secret and `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` as Actions variables. Avoid committing private keys.
+- After source import, the APK GitHub workflow uses `EXPO_TOKEN` to run `eas init --force --non-interactive` if needed and commits the real `expo.extra.eas.projectId` and a preview-only Android application ID (`com.sudocharan.vibin`). This requires permission to create projects under the Expo account associated with the token. The Android ID must be reviewed before any store release.
+- Configure `EXPO_TOKEN` as a protected repository Actions secret. The source archive's `.env.production.example` provides the required public Supabase configuration for the EAS preview profile. No Supabase service-role key is needed or allowed in this workflow.
 - When the import and project link are verified, run [VIBIN Android APK (EAS)](https://github.com/sudo-charan/VIBIN-Production/actions/workflows/android-apk.yml) from `main`.
 - A successful action validates the APK container and uploads it to Actions as `VIBIN-preview-APK`. It is not an app store submission.
 

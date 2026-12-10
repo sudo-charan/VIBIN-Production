@@ -1,0 +1,52 @@
+name: Supabase security smoke checks
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  test-public-boundaries:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify unauthenticated access is denied
+        shell: bash
+        env:
+          SUPABASE_URL: https://neuicyvxcsntpiazbjlr.supabase.co
+          # This is the project's public browser/mobile publishable key, NOT a server secret.
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_ULuzw7x41e6wVEq_iejHtA_Dl3ZzBh4
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os,urllib.request,urllib.error
+          url=os.environ['SUPABASE_URL']
+          apikey=os.environ['SUPABASE_PUBLISHABLE_KEY']
+          def request(path,method='GET',body=None):
+              headers={'apikey':apikey, 'content-type':'application/json'}
+              data=None if body is None else json.dumps(body).encode()
+              req=urllib.request.Request(url+path,headers=headers,data=data,method=method)
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as res:
+                      return res.status,res.read(100_000)
+              except urllib.error.HTTPError as error:
+                  return error.code,error.read(100_000)
+          status,body=request('/rest/v1/profiles?select=id&limit=5')
+          if status==200:
+              result=json.loads(body)
+              assert result==[], 'Unauthenticated caller unexpectedly saw profile rows'
+          else:
+              assert status in (401,403), 'Unexpected profile response status'
+          print('Anonymous profile access: no rows exposed')
+          for func in ('delete-account','member-avatar'):
+              status,_=request('/functions/v1/'+func,'POST',{})
+              assert status in (401,403),f'{func} unexpectedly accepted unauthenticated request: {status}'
+              print(func+': requires authentication')
+          # Without the private dispatch secret a valid service must fail closed.
+          status,_=request('/functions/v1/dispatch-push','POST',{})
+          assert status in (401,403,503),f'dispatch-push unexpectedly permitted public invocation: {status}'
+          print('Push dispatcher: anonymous invocation denied or not configured')
+          PY

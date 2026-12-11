@@ -77,6 +77,15 @@ describe('filterAndSortActivities', () => {
     ]);
   });
 
+  it('ranks activities from past approved categories and the member city only in For you mode', () => {
+    const local = make('local', { category: 'Food', location: 'Puttur' });
+    const other = make('other', { category: 'Sports', location: 'Mangaluru' });
+    const ranked = filterAndSortActivities(
+      [other, local], { ...base, sortBy: 'For you', preferredCategories: ['Food'] }, 'Puttur', NOW,
+    );
+    expect(ranked.map(a => a.id)).toEqual(['local','other']);
+  });
+
   it('sorts soonest first by default and newest first on request', () => {
     const soon = make('soon', { createdAt: new Date(NOW - 5000).toISOString() });
     const later = make('later', {

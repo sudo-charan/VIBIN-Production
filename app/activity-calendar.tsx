@@ -14,7 +14,7 @@ const indiaKey = (iso: string) => {
 };
 export default function ActivityCalendarScreen() {
   const { activities, memberships, hostedIds, userId } = useAppState();
-  const today = indiaKey(new Date().toISOString());
+  const [today] = useState(() => indiaKey(new Date().toISOString()));
   const [month,setMonth] = useState(() => today.slice(0,7));
   const [selected,setSelected] = useState(today);
   const [year,mon] = month.split('-').map(Number);

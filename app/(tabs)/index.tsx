@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Bell, MapPin, Search, SlidersHorizontal, Map, Sparkles } from 'lucide-react-native';
+import { Bell, MapPin, Search, SlidersHorizontal, Map, Sparkles, Bookmark } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { LocationPicker } from '@/components/explore/LocationPicker';
 import { activityCategories } from '@/constants/categories';
 import { theme } from '@/constants/theme';
 import { countActiveFilters, defaultFilters, filterAndSortActivities, type ExploreFilters } from '@/lib/exploreFilters';
+import { loadSavedIds, setSavedActivity } from '@/lib/services/socialFeatures';
 
 const categoryChips = ['All', ...activityCategories];
 
@@ -22,6 +23,23 @@ function getGreeting(hour = new Date().getHours()) {
 
 export default function ExploreScreen() {
   const { activities, joinedIds, hostedIds, toggleJoin, membershipFor, profile, loadMoreActivities, refresh } = useAppState();
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    void loadSavedIds().then(ids => { if (active) setSavedIds(ids); }).catch(() => { /* A failed bookmark fetch must not hide the feed. */ });
+    return () => { active = false; };
+  }, []);
+  const toggleSaved = async (id: string) => {
+    const next = !savedIds.includes(id);
+    setSaveError(null);
+    try {
+      await setSavedActivity(id, next);
+      setSavedIds(current => next ? [...current.filter(value => value !== id), id] : current.filter(value => value !== id));
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Could not save that activity.');
+    }
+  };
   const [refreshing, setRefreshing] = useState(false);
   const pullToRefresh = async () => {
     if (refreshing) return;
@@ -143,12 +161,17 @@ export default function ExploreScreen() {
             <Sparkles size={16} color={theme.primaryDark} />
             <Text style={styles.discoveryActionText}>For you</Text>
           </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/saved-activities')} style={styles.discoveryAction}>
+            <Bookmark size={16} color={theme.primaryDark} />
+            <Text style={styles.discoveryActionText}>Saved</Text>
+          </Pressable>
           <Pressable accessibilityRole="button" onPress={() => router.push('/explore-map')} style={styles.discoveryAction}>
             <Map size={16} color={theme.primaryDark} />
             <Text style={styles.discoveryActionText}>Explore places</Text>
           </Pressable>
         </View>
         <LoadStatus />
+        {saveError ? <Text accessibilityRole="alert" style={{ color: theme.danger, marginHorizontal: 20 }}>{saveError}</Text> : null}
         {visible.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>No plans found</Text>
@@ -162,7 +185,7 @@ export default function ExploreScreen() {
             <Text style={styles.sectionTitle}>{filters.sortBy === 'For you' ? 'Picked for your interests' : 'Upcoming activities'}</Text>
             <Text style={styles.sectionSubtitle}>Good plans are closer than you think.</Text>
             {visible.map((item) => (
-              <ActivityCard key={item.id} activity={item} {...cardProps(item.id)} />
+              <ActivityCard key={item.id} activity={item} {...cardProps(item.id)} saved={savedIds.includes(item.id)} onSave={() => void toggleSaved(item.id)} />
             ))}
           </View>
         )}

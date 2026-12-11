@@ -64,6 +64,15 @@ describe('backend services', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('surfaces a safe permission error instead of silently losing the feed', async () => {
+    const { client } = fake(() => ({ error: { code: '42501', message: 'permission denied for schema auth' } }));
+    const result = await createBackendServices(client).snapshot();
+    expect(result).toEqual({
+      ok: false,
+      error: 'VIBIN could not load your data because of a server permission problem. Please try again shortly or contact support.',
+    });
+  });
+
   it('turns thrown network errors into results', async () => {
     const client: RpcClient = {
       rpc: async () => {

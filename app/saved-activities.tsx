@@ -16,7 +16,7 @@ export default function SavedActivitiesScreen() {
     try { setIds(await loadSavedIds()); setError(null); }
     catch { setError('Could not load saved activities. Check your connection and retry.'); }
   }, []);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { const task = setTimeout(() => { void refresh(); }, 0); return () => clearTimeout(task); }, [refresh]);
   const remove = async (id: string) => {
     try { await setSavedActivity(id, false); setIds(previous => previous.filter(x => x !== id)); }
     catch { setError('Could not remove bookmark. Try again.'); }

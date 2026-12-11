@@ -1,10 +1,8 @@
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider, router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useState } from 'react';
-import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import 'react-native-reanimated';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { AppStateProvider } from '@/components/AppState';

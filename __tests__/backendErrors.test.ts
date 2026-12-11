@@ -15,6 +15,7 @@ describe('backendErrorMessage', () => {
   });
   it('recognises missing functions, expired sessions and network failures', () => {
     expect(backendErrorMessage({ code: 'PGRST202' })).toMatch(/updating/);
+    expect(backendErrorMessage({ code: '42501', message: 'permission denied for schema auth' })).toMatch(/server permission/);
     expect(backendErrorMessage({ message: 'JWT expired' })).toMatch(/Sign in again/);
     expect(backendErrorMessage(new TypeError('Network request failed'))).toMatch(/connection/);
   });

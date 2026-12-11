@@ -185,7 +185,7 @@ export default function ConversationScreen() {
             <Text style={styles.muted}>{loadError ?? 'No messages yet. Start the conversation.'}</Text>
           }
           maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
-          ListHeaderComponent={hasOlder && messages.length >= 50 ? <Pressable disabled={olderBusy} onPress={() => void loadOlder()}><Text style={styles.link}>{olderBusy ? 'Loading…' : 'Load older messages'}</Text></Pressable> : null}
+          ListHeaderComponent={hasOlder && messages.length >= 50 ? <Pressable disabled={olderBusy} onPress={() => void loadOlder()}><Text style={styles.link}>{olderBusy ? 'Loading…' : 'Load older messages'}</Text></Pressable> : undefined}
           renderItem={({ item }) => (
             <Pressable
               accessibilityHint={item.sender === 'other' ? 'Long press to report this message' : undefined}

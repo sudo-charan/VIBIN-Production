@@ -23,6 +23,7 @@ export default function MemberProfileScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const activity = activities.find((item) => item.id === activityId);
   const isSelf = id === userId;
+  const isBlocked = blockedIds.has(id);
   const isHost = activity?.hostId === id;
   const name = isSelf
     ? profile.displayName
@@ -37,7 +38,6 @@ export default function MemberProfileScreen() {
   const hosted = activities.filter(
     (item) => item.hostId === id && (item.status === 'published' || item.status === 'completed'),
   );
-  const isBlocked = blockedIds.has(id);
   // Other members' basic details come from the server, and only for people who share an activity with you.
   useEffect(() => {
     if (isSelf || !activityId || !id) return;

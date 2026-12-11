@@ -70,10 +70,14 @@ export function AuthStateProvider({ children }: { children: React.ReactNode; }) 
       } else if (userId) {
         nextEligible = localProfileService.get(userId)?.adultSelfAttested === true;
       }
+      // A session change may happen while the network request is in flight.
+      // Never let an old account's eligibility or errors overwrite the new session.
+      if (activeUserId.current !== userId) return false;
       setError(statusError);
       setEligible(nextEligible);
       return nextEligible;
     } catch (reason) {
+      if (activeUserId.current !== userId) return false;
       setError(reason instanceof Error ? reason.message : 'Could not verify your account.');
       setEligible(false);
       return false;
@@ -101,7 +105,7 @@ export function AuthStateProvider({ children }: { children: React.ReactNode; }) 
         setTimeout(() => {
           if (!alive) return;
           void refreshEligibility().finally(() => {
-            if (alive && userChanged) setLoading(false);
+            if (alive && userChanged && activeUserId.current === nextUserId) setLoading(false);
           });
         }, 0);
       }

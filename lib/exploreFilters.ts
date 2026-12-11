@@ -105,7 +105,7 @@ export function filterAndSortActivities(
   if (filters.sortBy === 'For you') {
     const score = (a: Activity) => recommendationScore(a, filters.interests ?? [], filters.preferredCategories ?? []) +
       (profileCity.trim() && a.location.toLowerCase().includes(profileCity.trim().toLowerCase()) ? 3 : 0);
-    return matches.sort((a, b) => score(b) - score(a) || startOf(a) - startOf(b);
+    return matches.sort((a, b) => score(b) - score(a) || startOf(a) - startOf(b));
   }
   if (filters.sortBy === 'Recently added') {
     return matches.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());

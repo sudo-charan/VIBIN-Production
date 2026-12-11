@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { MapPin, ArrowLeft, ExternalLink } from 'lucide-react-native';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,7 +10,8 @@ import { isBrowsable } from '@/lib/exploreFilters';
 /** We only have public locality strings, not verified coordinates. Never fabricate map pins. */
 export default function ExploreMapScreen() {
   const { activities, profile } = useAppState();
-  const locations = [...new Set(activities.filter((a) => isBrowsable(a, Date.now())).map((a) => a.location.trim()).filter(Boolean))];
+  const [viewedAt] = useState(() => Date.now());
+  const locations = [...new Set(activities.filter((a) => isBrowsable(a, viewedAt)).map((a) => a.location.trim()).filter(Boolean))];
   const openArea = async (area: string) => {
     const query = [area, profile.city, 'India'].filter(Boolean).join(', ');
     const url = `https://www.openstreetmap.org/search?query=${encodeURIComponent(query)}`;

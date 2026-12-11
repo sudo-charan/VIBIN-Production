@@ -44,6 +44,9 @@ export function backendErrorMessage(error: unknown): string {
   const text = typeof message === 'string' ? message : '';
   if (code === 'P0001' && MESSAGES[text]) return MESSAGES[text];
   if (code === 'PGRST202' || code === '42883') return 'VIBIN is updating. Please try again in a few minutes.';
+  if (code === '42501' || code === 'PGRST301' && text.toLowerCase().includes('permission')) {
+    return 'VIBIN could not load your data because of a server permission problem. Please try again shortly or contact support.';
+  }
   if (code === 'PGRST301' || code === '401' || text.toLowerCase().includes('jwt')) {
     return 'Your session has expired. Sign in again.';
   }

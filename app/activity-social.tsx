@@ -25,7 +25,7 @@ export default function ActivitySocialScreen() {
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not load polls and updates.'); }
     finally { setLoading(false); }
   }, [activityId]);
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => { const task = setTimeout(() => { void reload(); }, 0); return () => clearTimeout(task); }, [reload]);
   const submit = async (kind: 'poll' | 'notice', pollId?: string, choice?: number) => {
     if (busy) return;
     setBusy(true);

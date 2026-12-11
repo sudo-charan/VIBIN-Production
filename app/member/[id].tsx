@@ -19,7 +19,7 @@ export default function MemberProfileScreen() {
   const [moreVisible, setMoreVisible] = useState(false);
   const [blockVisible, setBlockVisible] = useState(false);
   const [photoVisible, setPhotoVisible] = useState(false);
-  const [memberAvatar, setMemberAvatar] = useState<string | null>(null);
+  const [memberAvatar, setMemberAvatar] = useState<{ profileKey: string; url: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const activity = activities.find((item) => item.id === activityId);
   const isSelf = id === userId;
@@ -28,7 +28,7 @@ export default function MemberProfileScreen() {
     ? profile.displayName
     : (person?.displayName ?? (isHost ? activity?.hostName : undefined) ?? 'VIBIN member');
   const username = isSelf ? profile.username : (person?.username ?? '');
-  const avatar = isSelf ? profile.avatarUri : memberAvatar;
+  const avatar = isSelf ? profile.avatarUri : (!isBlocked && person && memberAvatar?.profileKey === `${activityId}:${id}` ? memberAvatar.url : null);
   const city = isSelf ? profile.city : '';
   const bio = isSelf ? profile.bio : '';
   const interests = isSelf ? profile.interests : [];
@@ -52,13 +52,10 @@ export default function MemberProfileScreen() {
     };
   }, [activityId, id, isSelf, membershipService]);
   useEffect(() => {
-    if (isSelf || !activityId || !id || isBlocked || !person || !supabase) {
-      setMemberAvatar(null);
-      return;
-    }
+    if (isSelf || !activityId || !id || isBlocked || !person || !supabase) return;
     let active = true;
     void supabase.functions.invoke('member-avatar', {body:{activityId,userId:id}}).then(({data,error}) => {
-      if (active) setMemberAvatar(!error && typeof data?.url==='string' ? data.url : null);
+      if (active) setMemberAvatar(!error && typeof data?.url==='string' ? { profileKey: `${activityId}:${id}`, url: data.url } : null);
     }).catch(() => {if(active) setMemberAvatar(null);});
     return () => {active=false;};
   }, [isSelf, activityId, id, isBlocked, person]);

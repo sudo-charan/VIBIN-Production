@@ -22,7 +22,7 @@ function getGreeting(hour = new Date().getHours()) {
 }
 
 export default function ExploreScreen() {
-  const { activities, joinedIds, hostedIds, toggleJoin, membershipFor, profile, loadMoreActivities, refresh } = useAppState();
+  const { activities, memberships, userId, joinedIds, hostedIds, toggleJoin, membershipFor, profile, loadMoreActivities, refresh } = useAppState();
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
   useEffect(() => {
@@ -64,9 +64,13 @@ export default function ExploreScreen() {
         : [...filters.categories, category],
     });
 
+  const preferredCategories = useMemo(() => {
+    const previouslyJoined = new Set(memberships.filter(m => m.userId === userId && m.status === 'approved').map(m => m.activityId));
+    return [...new Set(activities.filter(a => previouslyJoined.has(a.id)).map(a => a.category))];
+  }, [activities, memberships, userId]);
   const visible = useMemo(
-    () => filterAndSortActivities(activities, { ...filters, interests: profile.interests }, profile.city, now),
-    [activities, filters, profile.city, profile.interests, now],
+    () => filterAndSortActivities(activities, { ...filters, interests: profile.interests, preferredCategories }, profile.city, now),
+    [activities, filters, profile.city, profile.interests, preferredCategories, now],
   );
   const activeFilterCount = countActiveFilters(filters, profile.city);
 
@@ -183,7 +187,7 @@ export default function ExploreScreen() {
         ) : (
           <View style={styles.upcoming}>
             <Text style={styles.sectionTitle}>{filters.sortBy === 'For you' ? 'Picked for your interests' : 'Upcoming activities'}</Text>
-            <Text style={styles.sectionSubtitle}>Good plans are closer than you think.</Text>
+            <Text style={styles.sectionSubtitle}>{filters.sortBy === 'For you' ? 'Based on your interests, city and approved activity categories. Your preferences stay on your device.' : 'Good plans are closer than you think.'}</Text>
             {visible.map((item) => (
               <ActivityCard key={item.id} activity={item} {...cardProps(item.id)} saved={savedIds.includes(item.id)} onSave={() => void toggleSaved(item.id)} />
             ))}

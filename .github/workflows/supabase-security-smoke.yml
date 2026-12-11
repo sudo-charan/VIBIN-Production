@@ -49,6 +49,11 @@ jobs:
               status,_=request('/functions/v1/'+func,'POST',{})
               assert status in (401,403),f'{func} unexpectedly accepted unauthenticated request: {status}'
               print(func+': requires authentication')
+          # New social RPCs must not be accessible without an authenticated token.
+          for func in ('list_saved_activity_ids','list_activity_social','list_message_reactions','set_saved_activity','create_activity_poll','vote_activity_poll','post_activity_announcement','set_message_reaction'):
+              status,_=request('/rest/v1/rpc/'+func,'POST',{})
+              assert status in (401,403), f'{func} unexpectedly accessible anonymously: {status}'
+              print(func+': anonymous access denied')
           # Without the private dispatch secret a valid service must fail closed.
           status,_=request('/functions/v1/dispatch-push','POST',{})
           assert status in (401,403,503),f'dispatch-push unexpectedly permitted public invocation: {status}'

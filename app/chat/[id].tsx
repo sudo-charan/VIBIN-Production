@@ -51,8 +51,6 @@ export default function ConversationScreen() {
     if (!activityId) return;
     let active = true;
     let loading = false;
-    setMessages([]);
-    setHasOlder(true);
     const load = async () => {
       if (loading) return;
       loading = true;
@@ -67,7 +65,14 @@ export default function ConversationScreen() {
         setLoadError(result.error);
       }
     };
-    void load();
+    // Reset the previous conversation after the effect has subscribed.
+    // A queued callback avoids a synchronous state update inside the effect.
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      setMessages([]);
+      setHasOlder(true);
+      void load();
+    });
     const client = isApprovedDevelopmentSupabaseTarget() ? supabase : null;
     const channel = client?.channel(`chat-activity-${activityId}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity_messages', filter: `activity_id=eq.${activityId}` }, () => { void load(); })

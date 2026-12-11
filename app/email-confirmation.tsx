@@ -28,7 +28,7 @@ export default function EmailConfirmationScreen() {
     setBusy(true);
     try {
       await resendConfirmation(email);
-      setMessage({ text: 'Confirmation email sent again.', error: false });
+      setMessage({ text: 'Confirmation request accepted. Check your inbox and spam folder. Delivery depends on VIBIN’s email service.', error: false });
       setCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (caught) {
       setMessage({ text: formatAuthError(caught), error: true });
@@ -44,9 +44,11 @@ export default function EmailConfirmationScreen() {
       </View>
       <Text style={styles.title}>Check your email</Text>
       <Text style={styles.copy}>
-        We sent a confirmation link to <Text style={styles.email}>{email || 'your email address'}</Text>. Open it, then
-        come back and log in.
+        If email delivery is enabled, a confirmation link will arrive at{' '}
+        <Text style={styles.email}>{email || 'your email address'}</Text>. Check your inbox and spam folder, open the link,
+        then return to VIBIN to log in.
       </Text>
+      <Text style={styles.note}>Not getting the email? The VIBIN administrator may need to configure an email provider. Repeated signups do not guarantee a new email.</Text>
       {message ? (
         <Text accessibilityRole="alert" style={[styles.message, message.error && styles.error]}>
           {message.text}
@@ -81,6 +83,7 @@ const styles = StyleSheet.create({
   title: { color: theme.text, fontSize: 30, fontWeight: '900', letterSpacing: -0.6, marginTop: 20 },
   copy: { color: theme.secondaryText, fontSize: 15, lineHeight: 23, marginTop: 6 },
   email: { color: theme.text, fontWeight: '800' },
+  note: { color: theme.secondaryText, fontSize: 13, lineHeight: 20, marginTop: 12 },
   message: { color: theme.success, marginTop: 14, lineHeight: 20 },
   error: { color: theme.danger },
   actions: { gap: 12, marginTop: 24 },

@@ -24,6 +24,7 @@ import { theme } from '@/constants/theme';
 import type { Message } from '@/types/chat';
 import { supabase } from '@/lib/supabase';
 import { isApprovedDevelopmentSupabaseTarget } from '@/lib/supabaseEnvironment';
+import { getReactions, reactToMessage, type MessageReaction } from '@/lib/services/socialFeatures';
 // Realtime triggers a targeted refetch; a slow poll recovers missed socket events.
 const POLL_MS = 60_000;
 
@@ -44,6 +45,8 @@ export default function ConversationScreen() {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<Message | null>(null);
+  const [reactions, setReactions] = useState<MessageReaction[]>([]);
+  const [reactionTarget, setReactionTarget] = useState<Message | null>(null);
 
   // Load the conversation and subscribe to authorized activity message events.
   // The server must enforce SELECT RLS and include activity_messages in the Realtime publication.
@@ -60,6 +63,7 @@ export default function ConversationScreen() {
       if (result.ok) {
         setMessages(current => { const merged = new Map(current.map(m => [m.id, m])); result.data.forEach(m => merged.set(m.id, m)); return [...merged.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)); });
         setLoadError(null);
+        void getReactions(activityId).then(result => { if (active) setReactions(result); }).catch(() => undefined);
         void chatService.markRead(activityId);
       } else {
         setLoadError(result.error);
@@ -130,6 +134,13 @@ export default function ConversationScreen() {
     } finally {
       sending.current = false;
     }
+  };
+  const sendReaction = async (item: Message, emoji: string) => {
+    if (!activityId) return;
+    const mine = reactions.find(r => r.messageId === item.id && r.emoji === emoji && r.mine);
+    setReactionTarget(null);
+    try { await reactToMessage(item.id, mine ? null : emoji); setReactions(await getReactions(activityId)); }
+    catch { setSendError('Could not update reaction. Please retry.'); }
   };
   const shown = [...messages, ...pending.filter((item) => !messages.some((m) => m.id === item.id))];
   if (!chat)
@@ -211,7 +222,9 @@ export default function ConversationScreen() {
               <View style={styles.messageFooter}>
                 <Text style={styles.time}>{item.pending ? 'Sending…' : formatClockTime(item.createdAt)}</Text>
                 {!readOnly && !item.pending ? <Pressable accessibilityRole="button" accessibilityLabel={`Reply to ${item.senderName}`} onPress={() => setReplyTo(item)} style={styles.replyAction}><Reply size={14} color={theme.secondaryText}/><Text style={styles.replyLabel}>Reply</Text></Pressable> : null}
+                {!readOnly && !item.pending ? <Pressable accessibilityRole="button" accessibilityLabel="React to message" onPress={() => setReactionTarget(item)} style={styles.replyAction}><Text style={styles.replyLabel}>React 😊</Text></Pressable> : null
               </View>
+              <View style={styles.reactionRow}>{reactions.filter(r => r.messageId === item.id).map(r => <Pressable key={r.emoji} accessibilityRole="button" accessibilityLabel={r.emoji + ' reaction count ' + r.count} onPress={() => void sendReaction(item,r.emoji)} style={[styles.reactionChip,r.mine && styles.reactionMine]}><Text style={styles.reactionText}>{r.emoji} {r.count}</Text></Pressable>)}</View>
             </Pressable>
           )}
         />
@@ -252,6 +265,13 @@ export default function ConversationScreen() {
           </View>
         )}
       </KeyboardAvoidingView>
+      <Modal visible={Boolean(reactionTarget)} transparent animationType="fade" onRequestClose={() => setReactionTarget(null)}>
+        <View style={styles.overlay}><View style={styles.dialog}>
+          <Text style={styles.dialogTitle}>React to message</Text>
+          <View style={styles.reactionRow}>{['👍','❤️','😂','🎉','👏'].map(emoji => <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={'React ' + emoji} onPress={() => { if (reactionTarget) void sendReaction(reactionTarget,emoji); }} style={styles.reactionPicker}><Text style={styles.reactionEmoji}>{emoji}</Text></Pressable>)}</View>
+          <MenuAction label="Cancel" onPress={() => setReactionTarget(null)}/>
+        </View></View>
+      </Modal>
       <Modal
         visible={Boolean(reportTarget)}
         transparent
@@ -278,6 +298,7 @@ export default function ConversationScreen() {
         <View style={styles.overlay}>
           <View accessibilityViewIsModal style={styles.dialog}>
             <Text style={styles.dialogTitle}>Group chat</Text>
+            <MenuAction label="Group polls & announcements" onPress={() => { setMenuOpen(false); router.push({ pathname:'/activity-social',params:{activityId:chat.activityId} }); }} />
             <MenuAction
               label="Activity details"
               onPress={() => {
@@ -315,6 +336,12 @@ function MenuAction({ label, onPress }: { label: string; onPress: () => void; })
 }
 const styles = StyleSheet.create({
   messageFooter: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  reactionRow:{flexDirection:'row',gap:6,flexWrap:'wrap',alignItems:'center'},
+  reactionChip:{padding:5,backgroundColor:theme.muted,borderRadius:12},
+  reactionMine:{backgroundColor:theme.primary},
+  reactionText:{fontSize:12,color:theme.text},
+  reactionPicker:{padding:10},
+  reactionEmoji:{fontSize:26},
   replyAction: { minHeight: 30, alignItems: 'center', flexDirection: 'row', gap: 4 },
   replyLabel: { color: theme.secondaryText, fontSize: 11, fontWeight: '700' },
   replyBanner: { flexDirection: 'row', flexBasis: '100%', alignItems: 'center', justifyContent: 'space-between', padding: 9, backgroundColor: theme.muted, borderRadius: 12 },

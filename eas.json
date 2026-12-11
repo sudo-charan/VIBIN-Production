@@ -16,6 +16,12 @@
       "channel": "preview",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://neuicyvxcsntpiazbjlr.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ULuzw7x41e6wVEq_iejHtA_Dl3ZzBh4",
+        "EXPO_PUBLIC_VIBIN_BACKEND_ENV": "production",
+        "EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF": "neuicyvxcsntpiazbjlr"
       }
     },
     "production": {

@@ -2,10 +2,10 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import type { Activity } from '@/types/activity';
+import { planActivityReminders } from '@/lib/services/reminderPlanner';
 
 const key = (userId: string) => `vibin_activity_reminders_${userId}`;
 const marker = 'vibin-reminder-v1';
-const offsets = [{ minutes: 1440, label: 'tomorrow' }, { minutes: 120, label: 'in two hours' }, { minutes: 30, label: 'in 30 minutes' }] as const;
 
 export async function remindersEnabled(userId: string) {
   try { return (await SecureStore.getItemAsync(key(userId))) === 'yes'; } catch { return false; }
@@ -32,22 +32,29 @@ export async function syncActivityReminders(userId: string, activities: Activity
   if (Platform.OS === 'web' || !(await remindersEnabled(userId))) return;
   const permission = await Notifications.getPermissionsAsync();
   if (!permission.granted) return;
-  const now = Date.now();
-  const upcoming = activities.filter((a) => ids.has(a.id) && a.status === 'published' && Date.parse(a.startsAt) > now).slice(0, 35);
-  // Clear only VIBIN reminder notifications, never the user's other scheduled notifications.
-  await clearActivityReminders();
-  for (const activity of upcoming) {
-    for (const item of offsets) {
-      const scheduledAt = Date.parse(activity.startsAt) - item.minutes * 60_000;
-      if (scheduledAt <= now + 5000) continue;
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: `Your VIBIN activity is ${item.label}`,
-          body: `${activity.title} · ${activity.location}`,
-          data: { source: marker, activityId: activity.id },
-        },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(scheduledAt) },
-      });
-    }
+  const wanted = planActivityReminders(activities, ids, Date.now());
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  const ourScheduled = scheduled.filter(n => n.content.data?.source === marker);
+  const wantedKeys = new Set(wanted.map(item => item.reminderKey));
+  const existingKeys = new Set<string>();
+  // Keep identical reminders on refresh; update only changed/cancelled activities.
+  for (const notification of ourScheduled) {
+    const data = notification.content.data;
+    const reminderKey = typeof data?.reminderKey === 'string' ? data.reminderKey : '';
+    const sameUser = data?.userId === userId;
+    if (!sameUser || !wantedKeys.has(reminderKey) || existingKeys.has(reminderKey)) {
+      await Notifications.cancelScheduledNotificationAsync(notification.identifier);
+    } else existingKeys.add(reminderKey);
+  }
+  for (const item of wanted) {
+    if (existingKeys.has(item.reminderKey)) continue;
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `Your VIBIN activity is ${item.label}`,
+        body: `${item.title} · ${item.locality}`,
+        data: { source: marker, activityId: item.activityId, userId, reminderKey: item.reminderKey },
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(item.at) },
+    });
   }
 }

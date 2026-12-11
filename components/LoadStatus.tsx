@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppState } from '@/components/AppState';
 import { theme } from '@/constants/theme';
@@ -5,6 +6,12 @@ import { theme } from '@/constants/theme';
 /** Shows a spinner during the first load and a retry banner when the server could not be reached. */
 export function LoadStatus() {
   const { loading, loadError, refresh } = useAppState();
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    try { await refresh(); } finally { setRetrying(false); }
+  };
   if (loading) {
     return (
       <View style={styles.row} accessibilityLiveRegion="polite">
@@ -17,8 +24,8 @@ export function LoadStatus() {
   return (
     <View style={styles.row} accessibilityLiveRegion="polite">
       <Text style={[styles.text, styles.error]}>{loadError}</Text>
-      <Pressable accessibilityRole="button" onPress={() => void refresh()} hitSlop={8}>
-        <Text style={styles.retry}>Retry</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Retry loading activities" disabled={retrying} onPress={() => void retry()} hitSlop={8}>
+        <Text style={styles.retry}>{retrying ? 'Retrying…' : 'Retry'}</Text>
       </Pressable>
     </View>
   );

@@ -20,6 +20,8 @@ export type ExploreFilters = {
   city: string;
   /** Optional user-selected interests; never transmitted by the filter helper. */
   interests?: string[];
+  /** Activity categories the member previously joined; used locally for ranking. */
+  preferredCategories?: string[];
 };
 
 const DAY_MS = 86_400_000;
@@ -101,7 +103,9 @@ export function filterAndSortActivities(
   });
 
   if (filters.sortBy === 'For you') {
-    return matches.sort((a, b) => recommendationScore(b, filters.interests ?? []) - recommendationScore(a, filters.interests ?? []) || startOf(a) - startOf(b));
+    const score = (a: Activity) => recommendationScore(a, filters.interests ?? [], filters.preferredCategories ?? []) +
+      (profileCity.trim() && a.location.toLowerCase().includes(profileCity.trim().toLowerCase()) ? 3 : 0);
+    return matches.sort((a, b) => score(b) - score(a) || startOf(a) - startOf(b);
   }
   if (filters.sortBy === 'Recently added') {
     return matches.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -126,8 +130,9 @@ export const matchesSearch = (activity: Activity, query: string) =>
   );
 
 /** Transparent interest-only ranking. Does not require profiling, AI services or private location. */
-export function recommendationScore(activity: Activity, interests: readonly string[]): number {
+export function recommendationScore(activity: Activity, interests: readonly string[], preferredCategories: readonly string[] = []): number {
   const haystack = normalizeSearchText(`${activity.category} ${activity.title} ${activity.description}`);
   const matches = interests.filter((interest) => interest.trim() && haystack.includes(normalizeSearchText(interest)));
-  return Math.min(matches.length, 5) * 10 + (activity.participantCount < activity.maxParticipants ? 1 : 0);
+  const categoryPreference = preferredCategories.some(category => category.toLowerCase() === activity.category.toLowerCase()) ? 8 : 0;
+  return Math.min(matches.length, 5) * 10 + categoryPreference + (activity.participantCount < activity.maxParticipants ? 1 : 0);
 }

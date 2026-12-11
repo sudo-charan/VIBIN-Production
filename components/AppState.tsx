@@ -108,7 +108,8 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
         return next;
       });
     };
-    void hydrate();
+    // A local storage or profile request failure must not crash the signed-in UI.
+    void hydrate().catch(() => { /* The activity feed remains usable without optional profile hydration. */ });
     return () => { cancelled = true; };
   }, [userId]);
   const [loading, setLoading] = useState(true);
@@ -174,6 +175,13 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
       setSnapshot({ ...result.data, activities });
       setLoadError(null);
       setLoading(false);
+    } catch {
+      // Covers unexpected mapper / pagination / storage failures as well as RPC rejections.
+      // Never expose raw server details, and do not replace the last good snapshot.
+      if (ticket === ticketRef.current) {
+        setLoadError('Could not load your activities. Check your connection and try again.');
+        setLoading(false);
+      }
     } finally {
       if (ticket === ticketRef.current) refreshing.current = false;
     }
@@ -212,6 +220,8 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
       cursor.current = page[page.length - 1];
       loadedPages.current += 1;
       setSnapshot(old => ({ ...old, activities: [...new Map([...old.activities, ...page].map(a => [a.id, a])).values()] }));
+    } catch {
+      setFeedback('Could not load more activities. Check your connection and try again.');
     } finally { paging.current = false; }
   }, []);
   const { activities, memberships, chats, blockedUsers } = snapshot;

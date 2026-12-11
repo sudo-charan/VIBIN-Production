@@ -28,7 +28,12 @@ export default function PlansScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       <View style={styles.header}>
-        <Text style={styles.title}>Your plans</Text>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+          <Text style={styles.title}>Your plans</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Open activity calendar" onPress={() => router.push('/activity-calendar')} style={{padding:9,backgroundColor:theme.primary,borderRadius:12}}>
+            <CalendarDays size={22} color={theme.primaryDark} />
+          </Pressable>
+        </View>
         <View style={styles.summary}>
           {(['All', 'Hosting', 'Requests'] as const).map((key) => (
             <View key={key} style={styles.summaryItem}>

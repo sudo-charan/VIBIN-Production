@@ -93,10 +93,14 @@ export default function ProfileScreen() {
       setBusy(false);
     }
   };
-  const removePhoto = () => {
-    const result = profileService.update({ avatarUri: null });
+  const removePhoto = async () => {
     setPhotoActionsVisible(false);
-    setMessage(result.ok ? 'Profile photo removed.' : result.error);
+    try {
+      const result = await profileService.update({ avatarUri: null });
+      setMessage(result.ok ? 'Profile photo removed.' : result.error);
+    } catch {
+      setMessage('Could not remove profile photo. Try again.');
+    }
   };
 
   return (

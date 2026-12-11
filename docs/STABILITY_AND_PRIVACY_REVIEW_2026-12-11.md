@@ -21,7 +21,7 @@ Supabase project: `neuicyvxcsntpiazbjlr`.
 - `app/(tabs)/index.tsx`: native pull-to-refresh for the Explore feed.
 - `__tests__/backendServices.test.ts`: error mapping regression for HTTP 403/database permission failures.
 
-**Validation note:** Source changes must pass the final GitHub Actions run (npm, syntax, imports, TypeScript, ESLint, Jest and Expo package compatibility) before release. Previously finished APKs do not automatically contain the latest source changes.
+**Validation verified:** GitHub Actions [run #48837178907](https://github.com/sudo-charan/VIBIN-Production/actions/runs/48837178907) passed npm installation, 89 TypeScript syntax checks, 224 local imports, TypeScript typecheck, ESLint, all 59 Jest tests, and Expo dependency compatibility. The Android APK job was still running at the time of this review. Previously finished APKs do not automatically contain the latest source changes.
 
 ## Signup confirmation email: still blocked by external SMTP setup
 
@@ -46,9 +46,9 @@ Approval is required for retention/cleanup of shared activities, chat messages, 
 
 ## Verification remaining
 
-- [ ] GitHub Actions validation after final stability fixes.
+- [x] GitHub Actions validation after final stability fixes — run #48837178907 passed, 59/59 Jest tests.
 - [ ] Fresh APK produced from tested source (preview only).
 - [ ] Real Android device: cold start, wrong-password sign-in, correct sign-in, offline recovery, feed retry, pull-to-refresh, sign-out/sign-in as another user.
 - [ ] Custom SMTP successfully delivers signup and password-reset mail.
-- [ ] Two-account RLS tests for exact venues, avatars, memberships, chat, deletion pending status.
+- [ ] Two-account RLS tests for exact venues, avatars, memberships, chat, deletion pending status. The unauthenticated [security smoke test](https://github.com/sudo-charan/VIBIN-Production/actions/runs/48837266191) did pass, but does not substitute for authenticated two-account testing.
 - [ ] Retention decision and completed final-erasure workflow.

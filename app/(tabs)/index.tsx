@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Bell, MapPin, Search, SlidersHorizontal, Map, Sparkles } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppState } from '@/components/AppState';
 import { ActivityCard } from '@/components/explore/ActivityCards';
@@ -21,7 +21,13 @@ function getGreeting(hour = new Date().getHours()) {
 }
 
 export default function ExploreScreen() {
-  const { activities, joinedIds, hostedIds, toggleJoin, membershipFor, profile, loadMoreActivities } = useAppState();
+  const { activities, joinedIds, hostedIds, toggleJoin, membershipFor, profile, loadMoreActivities, refresh } = useAppState();
+  const [refreshing, setRefreshing] = useState(false);
+  const pullToRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try { await refresh(); } finally { setRefreshing(false); }
+  };
   const [filters, setFilters] = useState<ExploreFilters>(() => defaultFilters(profile.city));
   const [filterVisible, setFilterVisible] = useState(false);
   const [locationVisible, setLocationVisible] = useState(false);
@@ -58,7 +64,11 @@ export default function ExploreScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void pullToRefresh()} tintColor={theme.primaryDark} />}
+      >
         <View style={styles.header}>
           <Text style={styles.brand}>VIBIN.</Text>
           <Text style={styles.greeting}>{getGreeting()}</Text>

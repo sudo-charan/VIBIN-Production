@@ -1,0 +1,27 @@
+# A custom .easignore replaces .gitignore for EAS upload exclusions.
+.git/
+.github/
+node_modules/
+.expo/
+dist/
+web-build/
+android/
+ios/
+.env
+.env.*
+!.env.example
+!.env.development.example
+!.env.production.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.mobileprovision
+*.key
+*.tsbuildinfo
+*.log
+*.apk
+*.aab
+*.zip
+coverage/

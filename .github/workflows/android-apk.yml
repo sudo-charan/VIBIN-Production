@@ -11,6 +11,7 @@ on:
       - 'assets/**'
       - 'package.json'
       - 'package-lock.json'
+      - 'tsconfig.json'
       - 'app.json'
       - 'eas.json'
       - '.github/workflows/android-apk.yml'

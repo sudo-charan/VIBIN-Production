@@ -50,8 +50,19 @@ jobs:
               assert status in (401,403),f'{func} unexpectedly accepted unauthenticated request: {status}'
               print(func+': requires authentication')
           # New social RPCs must not be accessible without an authenticated token.
-          for func in ('list_saved_activity_ids','list_activity_social','list_message_reactions','set_saved_activity','create_activity_poll','vote_activity_poll','post_activity_announcement','set_message_reaction'):
-              status,_=request('/rest/v1/rpc/'+func,'POST',{})
+          fake='00000000-0000-4000-8000-000000000001'
+          social_rpcs={
+              'list_saved_activity_ids': {},
+              'list_activity_social': {'aid':fake},
+              'list_message_reactions': {'aid':fake},
+              'set_saved_activity': {'aid':fake,'save_it':True},
+              'create_activity_poll': {'aid':fake,'question':'test question','choices':['a','b']},
+              'vote_activity_poll': {'poll':fake,'choice_index':0},
+              'post_activity_announcement': {'aid':fake,'message':'test announcement'},
+              'set_message_reaction': {'mid':fake,'reaction':'👍'},
+          }
+          for func,args in social_rpcs.items():
+              status,_=request('/rest/v1/rpc/'+func,'POST',args)
               assert status in (401,403), f'{func} unexpectedly accessible anonymously: {status}'
               print(func+': anonymous access denied')
           # Without the private dispatch secret a valid service must fail closed.

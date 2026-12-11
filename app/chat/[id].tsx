@@ -222,7 +222,7 @@ export default function ConversationScreen() {
               <View style={styles.messageFooter}>
                 <Text style={styles.time}>{item.pending ? 'Sending…' : formatClockTime(item.createdAt)}</Text>
                 {!readOnly && !item.pending ? <Pressable accessibilityRole="button" accessibilityLabel={`Reply to ${item.senderName}`} onPress={() => setReplyTo(item)} style={styles.replyAction}><Reply size={14} color={theme.secondaryText}/><Text style={styles.replyLabel}>Reply</Text></Pressable> : null}
-                {!readOnly && !item.pending ? <Pressable accessibilityRole="button" accessibilityLabel="React to message" onPress={() => setReactionTarget(item)} style={styles.replyAction}><Text style={styles.replyLabel}>React 😊</Text></Pressable> : null
+                {!readOnly && !item.pending ? <Pressable accessibilityRole="button" accessibilityLabel="React to message" onPress={() => setReactionTarget(item)} style={styles.replyAction}><Text style={styles.replyLabel}>React 😊</Text></Pressable> : null}
               </View>
               <View style={styles.reactionRow}>{reactions.filter(r => r.messageId === item.id).map(r => <Pressable key={r.emoji} accessibilityRole="button" accessibilityLabel={r.emoji + ' reaction count ' + r.count} onPress={() => void sendReaction(item,r.emoji)} style={[styles.reactionChip,r.mine && styles.reactionMine]}><Text style={styles.reactionText}>{r.emoji} {r.count}</Text></Pressable>)}</View>
             </Pressable>

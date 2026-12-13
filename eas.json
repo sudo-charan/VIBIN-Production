@@ -9,7 +9,8 @@
       "channel": "development",
       "android": {
         "buildType": "apk"
-      }
+      },
+      "environment": "development"
     },
     "preview": {
       "distribution": "internal",
@@ -17,16 +18,12 @@
       "android": {
         "buildType": "apk"
       },
-      "env": {
-        "EXPO_PUBLIC_SUPABASE_URL": "https://neuicyvxcsntpiazbjlr.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ULuzw7x41e6wVEq_iejHtA_Dl3ZzBh4",
-        "EXPO_PUBLIC_VIBIN_BACKEND_ENV": "production",
-        "EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF": "neuicyvxcsntpiazbjlr"
-      }
+      "environment": "preview"
     },
     "production": {
       "channel": "production",
-      "autoIncrement": true
+      "autoIncrement": true,
+      "environment": "production"
     }
   },
   "submit": {

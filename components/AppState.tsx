@@ -1,3 +1,5 @@
+import { recordEvent } from '@/lib/diagnostics';
+import { readRpc } from '@/lib/services/readRpc';
 import { createRefreshQueue, discoveryCursor } from '@/lib/refresh';
 import { updateNotifications } from '@/lib/services/notificationSession';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -22,6 +24,15 @@ import type { Chat } from '@/types/chat';
 import type { ActivityMembership } from '@/types/membership';
 import type { BlockedUser } from '@/types/moderation';
 import type { LocalProfile } from '@/types/profile';
+
+function discoveryPage(data: unknown) {
+  const page = toActivities(data);
+  if (!Array.isArray(data) || page.length !== data.length) {
+    recordEvent('invalidResponses');
+    throw new Error('Invalid activity page');
+  }
+  return page;
+}
 
 const REFRESH_INTERVAL_MS = 120_000;
 
@@ -156,7 +167,7 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
       let nextCursor = discoveryCursor(activities);
       if (supabase && isApprovedDevelopmentSupabaseTarget()) {
         for (let index = 0; index < loadedPages.current; index += 1) {
-          const pageResult = await supabase.rpc('list_discovery_page', {
+          const pageResult = await readRpc(supabase, 'list_discovery_page', {
             p_after_at: nextCursor?.startsAt ?? null,
             p_after_id: nextCursor?.id ?? null,
           });
@@ -166,7 +177,7 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
             setLoading(false);
             return;
           }
-          const page = toActivities(pageResult.data);
+          const page = discoveryPage(pageResult.data);
           if (!page.length) break;
           nextCursor = page[page.length - 1];
           activities = [...new Map([...activities, ...page].map((activity) => [activity.id, activity])).values()];
@@ -222,10 +233,10 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
     paging.current = true;
     try {
       const ticket = ticketRef.current;
-      const { data, error } = await supabase.rpc('list_discovery_page', { p_after_at: cursor.current?.startsAt ?? null, p_after_id: cursor.current?.id ?? null });
+      const { data, error } = await readRpc(supabase, 'list_discovery_page', { p_after_at: cursor.current?.startsAt ?? null, p_after_id: cursor.current?.id ?? null });
       if (ticket !== ticketRef.current) return;
       if (error) { setFeedback('Could not load more activities. Try again.'); return; }
-      const page = toActivities(data);
+      const page = discoveryPage(data);
       if (!page.length) { setFeedback('No more activities.'); return; }
       cursor.current = page[page.length - 1];
       loadedPages.current += 1;

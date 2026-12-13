@@ -30,8 +30,11 @@ function asArray(value: unknown): Raw[] {
 
 export function toActivity(raw: unknown): Activity | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.startsAt !== 'string') return null;
-  const startsAt = new Date(text(raw.startsAt)).toISOString();
-  const endsAt = new Date(text(raw.endsAt, text(raw.startsAt))).toISOString();
+  const start = new Date(raw.startsAt);
+  const end = new Date(text(raw.endsAt, raw.startsAt));
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return null;
+  const startsAt = start.toISOString();
+  const endsAt = end.toISOString();
   return {
     id: raw.id,
     title: text(raw.title),

@@ -40,7 +40,7 @@ This is a **conservative source/configuration cleanup**, not a production data-d
 
 - An intermediate cleanup run passed TypeScript, ESLint and **64/64 Jest tests**, but stopped because Expo required the three version updates above.
 - After updating Expo versions, the next GitHub validation job passed and regenerated/committed the npm lockfile. The workflow was then simplified to **never commit during CI**.
-- The final cleaned workflow and app-source revision must pass the final GitHub Actions [APK validation pipeline](https://github.com/sudo-charan/VIBIN-Production/actions/workflows/android-apk.yml). A previous successful APK is **not** proof that all cleanup changes have been compiled into a new APK.
+- The final cleaned workflow and app-source revision **passed validation** in [run #49080410783](https://github.com/sudo-charan/VIBIN-Production/actions/runs/49080410783): 95 TypeScript files parsed without syntax errors, 242 imports resolved, TypeScript and ESLint passed, 11/11 Jest suites and **64/64 tests passed**, and Expo dependencies were compatible. The APK build job was still in progress at the last audit check. A previous APK is not proof the cleanup changes have been compiled into a new APK.
 - Existing production Supabase migration history and Edge Function sources were verified read-only. No signed-in two-account end-to-end test was performed in this audit.
 
 ## Cleaned / removed paths

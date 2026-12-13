@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCurrentTime } from '@/lib/hooks/useCurrentTime';
+import { useState } from 'react';
 import { router } from 'expo-router';
 import { CalendarDays, MapPin } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -12,12 +13,8 @@ const tabs = ['All', 'Joined', 'Hosting', 'Requests', 'Past', 'Cancelled'] as co
 type Tab = (typeof tabs)[number];
 export default function PlansScreen() {
   const [tab, setTab] = useState<Tab>('All');
-  const [now, setNow] = useState(() => Date.now());
+  const now = useCurrentTime();
   const { activities, memberships, userId, hostedIds } = useAppState();
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
   const mine = memberships.filter((item) => item.userId === userId);
   const relevant = (activityId: string) => mine.find((item) => item.activityId === activityId);
   const count = (key: Tab) =>

@@ -41,7 +41,7 @@ Run `npm run check:secrets` before committing. The check rejects key-shaped lite
 1. Configure the GitHub Actions secret `SUPABASE_PUBLISHABLE_KEY` with the same public client key used by the Supabase smoke checks. The test APK connects to the live VIBIN backend. Use test accounts and avoid real user data.
 2. Run [VIBIN Android test APK](https://github.com/sudo-charan/VIBIN-Production/actions/workflows/android-apk.yml) on `main`. Merging app or workflow changes into main also starts the build.
 3. Download **VIBIN-test-APK** from the successful run's Artifacts section within 14 days. Unzip it and install `VIBIN-test.apk`. It includes the JS bundle and runs without Metro.
-4. The test app uses `com.sudocharan.vibin.preview` and a fresh signing key each run. It installs alongside VIBIN. To replace a previous **VIBIN Test** build, uninstall only that test app first. Its local data will be cleared. If Android asks which app should open a GitHub login callback, choose VIBIN Test.
+4. The test app uses `com.sudocharan.vibin.preview` and a fresh signing key each run. It installs alongside VIBIN. To replace a previous **VIBIN Test** build, uninstall only that test app first. Its local data will be cleared. If Android asks which app should open a Google login callback, choose VIBIN Test.
 
 Compilation runs on a standard GitHub Linux runner without Expo cloud build credits, an Expo token or the release signing key. The workflow verifies the signature, package name and APK contents. This build has no Firebase client configuration for the test package. Use the original EAS preview profile for push delivery tests and for updates signed with the existing VIBIN key.
 
@@ -92,15 +92,12 @@ The app accepts a numeric recovery code in **Forgot password** and **Settings �
 
 Use the code or the link once. Verify delivery with a disposable account before rollout. Test a wrong code, an expired code, a successful reset, and signing in with the new password. Check that the signed-out app stays signed out after recovery. Never include real codes or passwords in logs, screenshots or test fixtures.
 
-## GitHub sign-in for native builds
+## Google sign-in for native builds
 
-The login and signup screens offer GitHub when the configured Supabase project reports GitHub enabled. Existing email forms remain available. No new email sender or custom domain is required for GitHub authentication.
+The login and signup screens offer **Continue with Google** when Google is enabled in Supabase. Email login remains available.
 
-1. Register a [GitHub OAuth App](https://github.com/settings/applications/new). Use VIBIN as its name and the public project page as its homepage if you do not have a website.
-2. Set GitHub's authorization callback URL to `https://neuicyvxcsntpiazbjlr.supabase.co/auth/v1/callback` for this project.
-3. In Supabase Auth → URL Configuration, add exactly `vibin://github-callback` to Redirect URLs. Keep the existing site URL.
-4. In Supabase Auth → Providers → GitHub, enter the OAuth client ID and secret, enable GitHub and save. Keep the secret exclusively in provider settings. Do not commit it or put it in Expo variables.
-5. Install a new native build and reopen Log in. Test cancellation, a new account, a returning account and sign-out. Existing onboarding and eligibility checks still apply. Expo Go and browser login are outside this flow.
-6. For a GitHub-only account, open Settings → Change password, choose a separate VIBIN password and verify with the same GitHub identity. Verify that a different identity cannot change the password. Use a disposable account to test deletion with the VIBIN password.
-
-The browser must return to the running app. If the operating system closes the app before authorization finishes, restart login. The app discards the pending verifier on restart.
+1. In Google Cloud, configure the OAuth consent screen and create a **Web application** OAuth client for Supabase. Use the authorized redirect URI `https://neuicyvxcsntpiazbjlr.supabase.co/auth/v1/callback`. Add test users if the consent screen is in testing mode.
+2. In Supabase Auth → URL Configuration, allow `vibin://google-callback` as an exact redirect. This is the return to the app, separate from Google's redirect to Supabase.
+3. In Supabase Auth → Providers → Google, save the client ID and secret and enable Google. Never put the secret in the app, source control or Expo variables.
+4. Install a fresh native APK and test cancellation, onboarding, returning sign-in and logout. The app must remain running during browser authorization. Expo Go and web login are outside this flow.
+5. For a Google-only account, use Settings → Change password to set a separate VIBIN password with the same Google account before requesting deletion. Test mismatched accounts with disposable profiles.

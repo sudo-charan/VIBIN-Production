@@ -4,10 +4,10 @@ import { Platform } from 'react-native';
 import { createRecoveryAuth, supabase } from '@/lib/supabase';
 import { validateNewPassword } from '@/lib/authValidation';
 
-const callback = 'vibin://github-callback';
+const callback = 'vibin://google-callback';
 const origin = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim().replace(/\/$/, '');
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
-const failed = 'GitHub sign-in could not be completed. Please try again.';
+const failed = 'Google sign-in could not be completed. Please try again.';
 let pending = false;
 
 async function request(path: string, body?: string) {
@@ -27,10 +27,10 @@ async function request(path: string, body?: string) {
   }
 }
 
-export async function githubAvailable(): Promise<boolean> {
+export async function googleAvailable(): Promise<boolean> {
   if (Platform.OS === 'web' || !supabase) return false;
   try {
-    return (await request('settings'))?.external?.github === true;
+    return (await request('settings'))?.external?.google === true;
   } catch {
     return false;
   }
@@ -55,7 +55,7 @@ async function authorize() {
   });
   const challenge = digest.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const params = new URLSearchParams({
-    provider: 'github', redirect_to: callback, code_challenge: challenge, code_challenge_method: 's256',
+    provider: 'google', prompt: 'select_account', redirect_to: callback, code_challenge: challenge, code_challenge_method: 's256',
   });
   const response = await WebBrowser.openAuthSessionAsync(origin + '/auth/v1/authorize?' + params, callback);
   if (response.type === 'cancel' || response.type === 'dismiss') return null;
@@ -68,7 +68,7 @@ async function authorize() {
   return { access_token: result.access_token, refresh_token: result.refresh_token };
 }
 
-export async function signInWithGithub(): Promise<string | null> {
+export async function signInWithGoogle(): Promise<string | null> {
   if (pending || !supabase) return failed;
   pending = true;
   try {
@@ -85,7 +85,7 @@ export async function signInWithGithub(): Promise<string | null> {
   }
 }
 
-export async function setGithubPassword(userId: string, password: string, confirm: string) {
+export async function setGooglePassword(userId: string, password: string, confirm: string) {
   const issue = validateNewPassword(password);
   if (issue) return issue;
   if (password !== confirm) return 'Passwords do not match.';
@@ -93,13 +93,13 @@ export async function setGithubPassword(userId: string, password: string, confir
   pending = true;
   try {
     const tokens = await authorize();
-    if (!tokens) return 'GitHub verification cancelled.';
+    if (!tokens) return 'Google verification cancelled.';
     const auth = createRecoveryAuth();
     try {
       const verified = await auth.setSession(tokens);
       const current = await supabase.auth.getSession();
       if (verified.error || verified.data.user?.id !== userId || current.error ||
-          current.data.session?.user.id !== userId) return 'Verify with the GitHub account linked to this profile.';
+          current.data.session?.user.id !== userId) return 'Verify with the Google account linked to this profile.';
       const result = await auth.updateUser({ password });
       return result.error || result.data.user?.id !== userId ? 'Could not update your VIBIN password.' : null;
     } finally {

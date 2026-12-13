@@ -10,6 +10,12 @@ const patterns = [
   { label: 'Supabase publishable key', pattern: /sb_publishable_[A-Za-z0-9_-]{16,}/ },
   { label: 'Supabase secret key', pattern: /sb_secret_[A-Za-z0-9_-]{16,}/ },
   { label: 'JWT-shaped token', pattern: /eyJ[A-Za-z0-9_-]{20,}\.eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{12,}/ },
+  { label: 'GitHub access token', pattern: /(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/ },
+  { label: 'AWS access key ID', pattern: /AKIA[0-9A-Z]{16}/ },
+  { label: 'OpenAI API key', pattern: /sk-(?:proj-)?[A-Za-z0-9_-]{32,}/ },
+  { label: 'Stripe live secret key', pattern: /sk_live_[A-Za-z0-9]{16,}/ },
+  { label: 'Resend API key', pattern: /re_[A-Za-z0-9_]{24,}/ },
+  { label: 'Database URL with embedded password', pattern: /postgres(?:ql)?:\\/\\/[^:\\/\\s]+:[^@\\/\\s]{8,}@/ },
   { label: 'private key material', pattern: /-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----/ },
 ];
 let failures = 0;

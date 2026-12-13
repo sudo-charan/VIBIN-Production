@@ -90,7 +90,7 @@ jobs:
           test -n "$EXPO_TOKEN" || { echo "::error::Missing EXPO_TOKEN secret"; exit 1; }
           # Names, not values, are checked here. Values must be set in Expo's
           # project preview environment and must never be printed in CI logs.
-          npx --yes eas-cli@latest env:list --environment preview --non-interactive > /tmp/vibin-eas-env-list.txt
+          npx --yes eas-cli@latest env:list --environment preview > /tmp/vibin-eas-env-list.txt
           for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY EXPO_PUBLIC_VIBIN_BACKEND_ENV EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF; do
             if ! grep -q "$name" /tmp/vibin-eas-env-list.txt; then
               echo "::error::Missing $name in Expo project preview environment. Configure it privately in Expo dashboard."

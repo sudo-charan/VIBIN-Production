@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppState } from '@/components/AppState';
 import { theme } from '@/constants/theme';
 import { isBrowsable } from '@/lib/exploreFilters';
+import { isTrustedOpenStreetMapUrl } from '@/lib/security/trustedMapUrl';
 
 /** Map locations deliberately use public locality text, never private exact venues. */
 export default function ExploreMapScreen() {
@@ -51,10 +52,7 @@ export default function ExploreMapScreen() {
                 <WebView key={mapUrl} source={{uri:mapUrl}} style={styles.webview}
                   javaScriptEnabled
                   originWhitelist={['https://*']}
-                  onShouldStartLoadWithRequest={request => {
-                    try { const url = new URL(request.url); return url.protocol === 'https:' && (url.hostname === 'openstreetmap.org' || url.hostname.endsWith('.openstreetmap.org')); }
-                    catch { return false; }
-                  }}
+                  onShouldStartLoadWithRequest={request => isTrustedOpenStreetMapUrl(request.url)}
                   startInLoadingState
                   renderError={() => <View style={styles.fallback}><Text style={styles.muted}>Map unavailable. Try your browser or reconnect.</Text></View>}
                 />}

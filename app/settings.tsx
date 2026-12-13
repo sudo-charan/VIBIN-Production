@@ -1,3 +1,4 @@
+import { diagnostics } from '@/lib/diagnostics';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -50,6 +51,8 @@ const sections = [
 
 export default function SettingsScreen() {
   const { signOut } = useAuthState();
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const counts = diagnostics();
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -79,6 +82,21 @@ export default function SettingsScreen() {
             </View>
           </View>
         ))}
+        <View style={styles.card}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: showDiagnostics }}
+            onPress={() => setShowDiagnostics(value => !value)} style={styles.row}>
+            <Text style={styles.label}>Session diagnostics</Text>
+            <Text style={styles.label}>{showDiagnostics ? 'Hide' : 'Show'}</Text>
+          </Pressable>
+          {showDiagnostics && (
+            <View style={styles.diagnostics}>
+              <Text style={styles.copy}>Screen errors {counts.screenErrors} · Read timeouts {counts.readTimeouts}</Text>
+              <Text style={styles.copy}>Automatic retries {counts.retries} · Successful retries {counts.recovered}</Text>
+              <Text style={styles.copy}>Invalid responses {counts.invalidResponses}</Text>
+              <Text style={styles.copy}>These counts stay on this device and reset on sign-out or restart.</Text>
+            </View>
+          )}
+        </View>
         <View>
           <Text style={styles.sectionTitle}>Danger zone</Text>
           <View style={styles.card}>
@@ -103,8 +121,7 @@ export default function SettingsScreen() {
               Delete your account?
             </Text>
             <Text style={styles.copy}>
-              Account deletion is not connected. Continuing will not delete your Supabase account or data. Review the
-              future deletion workflow, or cancel.
+              Continue to review the deletion request. Submitting it with your password disables account access. Final removal happens later.
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -127,6 +144,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  diagnostics: { padding: 16, gap: 6 },
   safe: { flex: 1, backgroundColor: theme.background },
   content: { paddingHorizontal: 20, paddingTop: 0, paddingBottom: 24, gap: 14 },
   sectionTitle: {

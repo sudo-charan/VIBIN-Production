@@ -1,3 +1,4 @@
+import { resetDiagnostics } from '@/lib/diagnostics';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { authService } from '@/lib/services/authService';
@@ -89,7 +90,10 @@ export function AuthStateProvider({ children }: { children: React.ReactNode; }) 
     const unsubscribe = authService.subscribe((_event, nextSession) => {
       const nextUserId = nextSession?.user.id ?? null;
       const userChanged = activeUserId.current !== nextUserId;
-      if (userChanged) setNotificationOwner(nextUserId);
+      if (userChanged) {
+        if (activeUserId.current) resetDiagnostics();
+        setNotificationOwner(nextUserId);
+      }
       activeUserId.current = nextUserId;
       setSession(nextSession);
       if (!nextSession) {

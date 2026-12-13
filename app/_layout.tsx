@@ -9,15 +9,12 @@ import { AppStateProvider } from '@/components/AppState';
 import { AuthStateProvider, useAuthState } from '@/components/AuthState';
 import { theme } from '@/constants/theme';
 
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
+export { RecoveryScreen as ErrorBoundary } from '@/components/RecoveryScreen';
 
 export const unstable_settings = { initialRouteName: 'welcome' };
 
 // Keep the native splash up until the animated splash has drawn its first frame.
-void SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 const navigationTheme = {
   ...DefaultTheme,

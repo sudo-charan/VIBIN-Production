@@ -1,3 +1,5 @@
+import { readRpc } from './readRpc';
+import { recordEvent } from '@/lib/diagnostics';
 import { backendErrorMessage } from '@/lib/services/backendErrors';
 import {
   toActivities,
@@ -29,7 +31,9 @@ export function createBackendServices(
 ): BackendServices {
   async function call(fn: string, args?: Record<string, unknown>): Promise<ServiceResult<unknown>> {
     try {
-      const { data, error } = await client.rpc(fn, args);
+      const { data, error } = fn === 'get_app_snapshot' || fn === 'get_chat_messages_page'
+        ? await readRpc(client, fn, args)
+        : await client.rpc(fn, args);
       return error ? failure(backendErrorMessage(error)) : { ok: true, data };
     } catch (reason) {
       return failure(backendErrorMessage(reason));
@@ -108,7 +112,13 @@ export function createBackendServices(
     chats: {
       async messages(activityId, before) {
         const result = await call('get_chat_messages_page', { p_activity_id: activityId, p_before_at: before?.createdAt ?? null, p_before_id: before?.id ?? null });
-        return result.ok ? { ok: true, data: toMessages(result.data) } : result;
+        if (!result.ok) return result;
+        const messages = toMessages(result.data);
+        if (!Array.isArray(result.data) || messages.length !== result.data.length) {
+          recordEvent('invalidResponses');
+          return failure('Could not load messages. Please retry.');
+        }
+        return { ok: true, data: messages };
       },
       async send(activityId, body, messageId = newId()) {
         const result = await call('send_message', { p_id: messageId, p_activity_id: activityId, p_body: body });
@@ -146,8 +156,20 @@ export function createBackendServices(
       const result = await call('get_app_snapshot');
       if (!result.ok) return result;
       const data = result.data as Record<string, unknown> | null;
-      if (!data || !Array.isArray(data.activities) || !Array.isArray(data.memberships) || !Array.isArray(data.chats) || !Array.isArray(data.blockedUsers)) return failure('Invalid server response.');
-      return { ok: true, data: { activities: toActivities(data.activities), memberships: toMemberships(data.memberships), chats: toChats(data.chats), blockedUsers: toBlockedUsers(data.blockedUsers) } };
+      const snapshot = {
+        activities: toActivities(data?.activities),
+        memberships: toMemberships(data?.memberships),
+        chats: toChats(data?.chats),
+        blockedUsers: toBlockedUsers(data?.blockedUsers),
+      };
+      for (const [name, rows] of Object.entries(snapshot)) {
+        const raw = data?.[name];
+        if (!Array.isArray(raw) || raw.length !== rows.length) {
+          recordEvent('invalidResponses');
+          return failure('Invalid server response.');
+        }
+      }
+      return { ok: true, data: snapshot };
     },
   };
 }

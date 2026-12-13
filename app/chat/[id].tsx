@@ -40,6 +40,8 @@ export default function ConversationScreen() {
   const [olderBusy, setOlderBusy] = useState(false);
   const [hasOlder, setHasOlder] = useState(true);
   const [pending, setPending] = useState<Message[]>([]);
+  const retryLoad = useRef<(() => void) | null>(null);
+  const [olderError, setOlderError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [text, setText] = useState('');
@@ -56,6 +58,8 @@ export default function ConversationScreen() {
       setMessages([]);
       setReactions([]);
       setHasOlder(true);
+      setOlderError(null);
+      setLoadError(null);
     });
     return () => { current = false; };
   }, [activityId]);
@@ -83,6 +87,7 @@ export default function ConversationScreen() {
         if (visible()) setLoadError('Could not refresh messages. Please retry.');
       });
     };
+    retryLoad.current = () => load(false);
     load(false);
     const client = isApprovedDevelopmentSupabaseTarget() ? supabase : null;
     const channel = client?.channel(`chat-activity-${activityId}`)
@@ -92,6 +97,7 @@ export default function ConversationScreen() {
     const sub = AppState.addEventListener('change', state => { if (state === 'active') void load(); });
     return () => {
       focused = false;
+      retryLoad.current = null;
       queue.cancelPending();
       clearInterval(timer);
       if (client && channel) void client.removeChannel(channel);
@@ -102,12 +108,13 @@ export default function ConversationScreen() {
   const loadOlder = async () => {
     if (!activityId || olderBusy || !messages.length) return;
     setOlderBusy(true);
+    setOlderError(null);
     try {
       const result = await chatService.messages(activityId, messages[0]);
       if (result.ok) {
         setHasOlder(result.data.length === 50);
         setMessages(current => [...result.data.filter(m => !current.some(c => c.id === m.id)), ...current]);
-      } else setLoadError(result.error);
+      } else setOlderError(result.error);
     } finally { setOlderBusy(false); }
   };
   const send = async () => {
@@ -199,6 +206,11 @@ export default function ConversationScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
         style={styles.flex}
       >
+        {loadError && (
+          <Pressable accessibilityRole="button" onPress={() => retryLoad.current?.()}>
+            <Text accessibilityRole="alert" style={styles.closed}>{loadError} Tap to retry.</Text>
+          </Pressable>
+        )}
         <FlatList
           ref={listRef}
           data={shown}
@@ -206,10 +218,10 @@ export default function ConversationScreen() {
           contentContainerStyle={styles.messages}
           accessibilityLabel="Group conversation messages"
           ListEmptyComponent={
-            <Text style={styles.muted}>{loadError ?? 'No messages yet. Start the conversation.'}</Text>
+            loadError ? undefined : <Text style={styles.muted}>No messages yet. Start the conversation.</Text>
           }
           maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
-          ListHeaderComponent={hasOlder && messages.length >= 50 ? <Pressable disabled={olderBusy} onPress={() => void loadOlder()}><Text style={styles.link}>{olderBusy ? 'Loading…' : 'Load older messages'}</Text></Pressable> : undefined}
+          ListHeaderComponent={hasOlder && messages.length >= 50 ? <Pressable disabled={olderBusy} onPress={() => void loadOlder()}><Text style={styles.link}>{olderBusy ? 'Loading…' : olderError ? 'Retry loading older messages' : 'Load older messages'}</Text></Pressable> : undefined}
           renderItem={({ item }) => (
             <Pressable
               accessibilityHint={item.sender === 'other' ? 'Long press to report this message' : undefined}

@@ -15,6 +15,10 @@ describe('Supabase project allowlist', () => {
   });
   it('rejects unexpected hosts, paths and plaintext transport', () => {
     expect(getSupabaseProjectRef('https://neuicyvxcsntpiazbjlr.supabase.co.attacker.invalid')).toBeNull();
+    for (const suffix of ['/rest/v1', '?x=1', '#fragment', ':8443']) {
+      expect(getSupabaseProjectRef(url + suffix)).toBeNull();
+    }
+    expect(getSupabaseProjectRef(url.replace('https://', 'https://user:pass@'))).toBeNull();
     expect(getSupabaseProjectRef('http://neuicyvxcsntpiazbjlr.supabase.co')).toBeNull();
   });
 });

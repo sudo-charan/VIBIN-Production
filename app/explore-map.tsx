@@ -52,7 +52,7 @@ export default function ExploreMapScreen() {
                   javaScriptEnabled
                   originWhitelist={['https://*']}
                   onShouldStartLoadWithRequest={request => {
-                    try { return new URL(request.url).hostname.endsWith('openstreetmap.org'); }
+                    try { const url = new URL(request.url); return url.protocol === 'https:' && (url.hostname === 'openstreetmap.org' || url.hostname.endsWith('.openstreetmap.org')); }
                     catch { return false; }
                   }}
                   startInLoadingState

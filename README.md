@@ -22,6 +22,7 @@ Use Node.js 22 and npm:
 npm ci
 npm run check:syntax
 npm run check:imports
+npm run check:secrets
 npm run typecheck
 npm run lint
 npm test -- --ci
@@ -31,7 +32,9 @@ npm start
 
 `package-lock.json` is committed. When changing dependencies, update and commit it locally with `npm install`; CI should use `npm ci` and **must not rewrite source or push generated commits**.
 
-Environment examples: `.env.example`, `.env.development.example`, `.env.production.example`. Only `EXPO_PUBLIC_*` settings intended to be public may be included in a mobile build. **Never** put service-role credentials, Expo access tokens, SMTP secrets, or signing keys in the client or git.
+Environment examples: `.env.example`, `.env.development.example`, `.env.production.example` contain **placeholders only**. Configure the `preview` environment on your [Expo EAS project](https://expo.dev/) with `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_VIBIN_BACKEND_ENV`, and `EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF`. The Android workflow intentionally fails until these values are set on Expo. The security smoke workflow separately requires a GitHub Actions `SUPABASE_PUBLISHABLE_KEY` secret and `SUPABASE_URL` repository variable. See [credential exposure response](docs/CREDENTIAL_EXPOSURE_RESPONSE_2026-12-13.md).
+
+Run `npm run check:secrets` before committing. The check rejects key-shaped literals. **Never** put service-role credentials, Expo access tokens, SMTP passwords, signing keys or private keys in the mobile app or git. `EXPO_PUBLIC_*` variables are bundled into the app, so they are **not secret** even when managed outside source control.
 
 ## Preview APK
 

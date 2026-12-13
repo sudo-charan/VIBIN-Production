@@ -15,7 +15,7 @@ const patterns = [
   { label: 'OpenAI API key', pattern: /sk-(?:proj-)?[A-Za-z0-9_-]{32,}/ },
   { label: 'Stripe live secret key', pattern: /sk_live_[A-Za-z0-9]{16,}/ },
   { label: 'Resend API key', pattern: /re_[A-Za-z0-9_]{24,}/ },
-  { label: 'Database URL with embedded password', pattern: /postgres(?:ql)?:\\/\\/[^:\\/\\s]+:[^@\\/\\s]{8,}@/ },
+  { label: 'Database URL with embedded password', pattern: /postgres(?:ql)?:\/\/[^:\/\s]+:[^@\/\s]{8,}@/ },
   { label: 'private key material', pattern: /-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----/ },
 ];
 let failures = 0;

@@ -34,3 +34,17 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
     },
   })
   : null;
+
+// Recovery verification creates a session. Keep it out of the main auth listener
+// and device storage so verification alone never signs the user into VIBIN.
+export function createRecoveryAuth() {
+  if (!isSupabaseConfigured) throw new Error('Supabase is not configured.');
+  return createClient(supabaseUrl!, supabasePublishableKey!, {
+    auth: {
+      storageKey: 'vibin-recovery',
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  }).auth;
+}

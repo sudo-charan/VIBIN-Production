@@ -1,3 +1,4 @@
+import { RecoveryForm } from '@/components/auth/RecoveryForm';
 import { router } from 'expo-router';
 import { Mail } from 'lucide-react-native';
 import { useState } from 'react';
@@ -35,7 +36,7 @@ export default function ForgotPasswordScreen() {
   return (
     <AuthShell>
       <Text style={styles.title}>Reset your password</Text>
-      <Text style={styles.copy}>Enter the email for your account. If it exists, we will send you a reset link.</Text>
+      <Text style={styles.copy}>Enter the email for your account. If it exists, we will email you reset instructions.</Text>
       <AuthTextField
         label="Email"
         icon={<Mail size={18} color={theme.secondaryText} />}
@@ -59,12 +60,13 @@ export default function ForgotPasswordScreen() {
       />
       {sent ? (
         <Text accessibilityRole="alert" style={styles.success}>
-          If an account uses this email, a reset link is on its way. Check your inbox and spam folder.
+          If an account uses this email, reset instructions are on their way. Check your inbox and spam folder.
         </Text>
       ) : null}
       <View style={styles.submit}>
-        <AuthButton label={sent ? 'Send again' : 'Send reset link'} busy={busy} onPress={() => void submit()} />
+        <AuthButton label={sent ? 'Send again' : 'Send reset email'} busy={busy} onPress={() => void submit()} />
       </View>
+      {!validateEmail(email) && <RecoveryForm key={email} email={email} busy={busy} setBusy={setBusy} />}
       <Pressable accessibilityRole="link" onPress={() => router.replace('/sign-in')} style={styles.back}>
         <Text style={styles.link}>Back to log in</Text>
       </Pressable>

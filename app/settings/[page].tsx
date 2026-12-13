@@ -1,3 +1,4 @@
+import { RecoveryForm } from '@/components/auth/RecoveryForm';
 import { updateNotifications } from '@/lib/services/notificationSession';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View, TextInput } from 'react-native';
@@ -40,7 +41,7 @@ const pages: Record<string, { title: string; body: string; }> = {
   },
   'change-password': {
     title: 'Change password',
-    body: 'We will send a password reset link to the email address on your account.',
+    body: 'We will send password reset instructions to the email address on your account.',
   },
 };
 export default function SettingsInfoScreen() {
@@ -62,7 +63,7 @@ export default function SettingsInfoScreen() {
     setMessage(null);
     try {
       await sendPasswordReset(email);
-      setMessage('If your account can receive password reset emails, a link has been sent to your inbox.');
+      setMessage('If your account can receive password reset emails, check your inbox for instructions.');
     } catch {
       setMessage('Could not send the reset request. Try again later.');
     } finally {
@@ -132,9 +133,10 @@ export default function SettingsInfoScreen() {
               {busy ? (
                 <ActivityIndicator color={theme.surface} />
               ) : (
-                <Text style={styles.actionButtonText}>Send password reset link</Text>
+                <Text style={styles.actionButtonText}>Send password reset email</Text>
               )}
             </Pressable>
+            {session?.user.email && <RecoveryForm key={session.user.id} email={session.user.email} busy={busy} setBusy={setBusy} />}
           </>
         ) : null}
         {page === 'notifications' ? (

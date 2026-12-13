@@ -49,6 +49,8 @@
     "test": "jest --runInBand",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
+    "check:release": "node scripts/check-release.cjs",
+    "eas-build-pre-install": "node scripts/check-release.cjs --eas",
     "check:syntax": "node scripts/check-syntax.cjs",
     "check:imports": "node scripts/check-imports.cjs",
     "check:secrets": "node scripts/check-no-committed-keys.cjs"

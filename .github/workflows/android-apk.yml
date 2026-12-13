@@ -21,6 +21,7 @@ on:
       - 'package-lock.json'
       - 'tsconfig.json'
       - 'app.json'
+      - 'app.config.js'
       - 'eas.json'
       - '.github/workflows/android-apk.yml'
 

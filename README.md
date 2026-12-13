@@ -69,3 +69,13 @@ For current architecture, unused-dependency decisions, production access control
 ## Repository safety
 
 This is a public repo. Never commit production user exports, real `.env` files, Supabase service-role tokens, SMTP passwords, signing credentials or APKs. Keep historical migrations and security tests. Any removal of production data, deployed Edge Functions, or previously applied database objects needs a separate, reviewed migration and privacy impact assessment.
+
+## Android release checks
+
+Run `npm run check:release` with the production variables exported in the shell. The script reads the process environment directly. The Android production EAS pre-install hook runs the same check before dependency installation. It validates the project, package, production profile, backend origin and publishable key format. It cannot verify that the key is active or that sign-in works.
+
+- Configure the four public variables listed above in the EAS **production** environment separately from preview. Use the production project reference and set `EXPO_PUBLIC_VIBIN_BACKEND_ENV` to `production`.
+- For Android push, configure `GOOGLE_SERVICES_JSON` as an EAS file variable containing the Firebase Android client configuration for `com.sudocharan.vibin`. Configure it separately for every build environment that needs push. Keep the private FCM service account in EAS credentials. Never put it in the client file or in public variables.
+- A missing Firebase file produces a warning so builds can still exercise other features. An unreadable or mismatched file fails the production check. Test push delivery on a physical device before launch.
+- Record the exact commit, build ID, Android version code and test results. Test email confirmation and password reset, account isolation with two test accounts, profile photo selection, chat recovery, notification removal after logout and the account deletion lifecycle with disposable accounts.
+- Verify the signed production Android App Bundle in internal testing before public rollout. A local JavaScript export or preview APK alone cannot demonstrate production readiness.

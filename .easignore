@@ -14,7 +14,8 @@ __tests__/
 docs/
 supabase/
 imports/
-scripts/
+scripts/*
+!scripts/check-release.cjs
 .env
 .env.*
 *.jks
@@ -39,3 +40,4 @@ credentials.json
 *firebase-adminsdk*.json
 eas-build.json
 apk-url.txt
+google-services.json

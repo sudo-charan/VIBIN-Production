@@ -1,3 +1,4 @@
+import { updateNotifications } from '@/lib/services/notificationSession';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState as NativeAppState } from 'react-native';
 import { createBackendServices, type RpcClient } from '@/lib/services/backendServices';
@@ -235,7 +236,7 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
   );
   useEffect(() => {
     const eligible = new Set([...joinedIds, ...hostedIds]);
-    void syncActivityReminders(userId, activities, eligible).catch(() => { /* Notification permissions and OS scheduling can fail; core activity state remains usable. */ });
+    void updateNotifications(userId, () => syncActivityReminders(userId, activities, eligible)).catch(() => { /* Notification permissions and OS scheduling can fail; core activity state remains usable. */ });
   }, [userId, activities, joinedIds, hostedIds]);
   const blockedIds = useMemo(() => new Set(blockedUsers.map((user: BlockedUser) => user.id)), [blockedUsers]);
 

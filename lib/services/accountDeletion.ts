@@ -1,3 +1,4 @@
+import { endNotifications } from './notificationSession';
 import { supabase } from '@/lib/supabase';
 import { localProfileService } from '@/lib/services/localProfileService';
 
@@ -9,6 +10,12 @@ export async function deleteOwnAccount(password: string, userId: string) {
     body: { password, confirmation: 'DELETE MY ACCOUNT' },
   });
   if (error || data?.requested !== true) throw new Error(data?.error || 'Account deletion request was not confirmed.');
+  await endNotifications(userId, 'deleted');
   localProfileService.remove(userId);
-  await supabase.auth.signOut({scope:'local'}).catch(() => undefined);
+  try {
+    const result = await supabase.auth.signOut({ scope: 'local' });
+    if (result.error) throw result.error;
+  } catch {
+    throw new Error('Deletion requested. Local sign-out failed. Please sign out before sharing this device.');
+  }
 }

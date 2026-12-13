@@ -51,6 +51,7 @@ This is a **conservative source/configuration cleanup**, not a production data-d
 - Five incorrectly versioned local migration filenames were **replaced by files named for the same migrations actually applied in production**; the migration SQL was preserved/matched.
 - Unused direct dependency declarations listed above were removed; npm's lockfile is committed.
 - Non-build files were excluded from EAS uploads rather than deleted from source control.
+- Four obsolete root-level 10 December handoff reports were moved into `docs/archive/` with historical warnings, preserving provenance while removing outdated status claims from the repository root.
 
 ## Retained intentionally
 

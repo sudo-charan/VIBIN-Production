@@ -11,6 +11,8 @@ on:
       - 'types/**'
       - 'scripts/**'
       - 'metro.config.js'
+      - '.easignore'
+      - 'eslint.config.js'
       - '.env.production.example'
       - '__tests__/**'
       - 'lib/**'

@@ -50,3 +50,12 @@ yarn-error.*
 *.aab
 coverage/
 *.log
+
+# Local credentials and EAS build metadata
+*.keystore
+credentials.json
+*.pfx
+*service-account*.json
+*firebase-adminsdk*.json
+eas-build.json
+apk-url.txt

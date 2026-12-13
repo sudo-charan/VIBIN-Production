@@ -31,3 +31,11 @@ scripts/
 *.zip
 README.md
 LICENSE
+
+# Local credentials and EAS build metadata
+credentials.json
+*.pfx
+*service-account*.json
+*firebase-adminsdk*.json
+eas-build.json
+apk-url.txt

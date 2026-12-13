@@ -9,8 +9,7 @@ on:
   schedule:
     - cron: '17 3 * * 1'
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   test-public-boundaries:
@@ -29,14 +28,18 @@ jobs:
           import json,os,urllib.request,urllib.error
           url=os.environ['SUPABASE_URL']
           apikey=os.environ['SUPABASE_PUBLISHABLE_KEY']
-          if not url.startswith('https://') or not url.endswith('.supabase.co') or not apikey.startswith('sb_publishable_'):
+          if url != 'https://neuicyvxcsntpiazbjlr.supabase.co' or not apikey.startswith('sb_publishable_'):
               raise SystemExit('Configure SUPABASE_URL repository variable and SUPABASE_PUBLISHABLE_KEY Actions secret before this check.')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+          opener=urllib.request.build_opener(NoRedirect)
           def request(path,method='GET',body=None):
               headers={'apikey':apikey, 'content-type':'application/json'}
               data=None if body is None else json.dumps(body).encode()
               req=urllib.request.Request(url+path,headers=headers,data=data,method=method)
               try:
-                  with urllib.request.urlopen(req,timeout=20) as res:
+                  with opener.open(req,timeout=20) as res:
                       return res.status,res.read(100_000)
               except urllib.error.HTTPError as error:
                   return error.code,error.read(100_000)

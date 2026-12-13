@@ -36,13 +36,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Validate required app files
         run: |
           test -f package.json || { echo "::error::Missing package.json"; exit 1; }
           test -f package-lock.json || { echo "::error::Missing package-lock.json"; exit 1; }
           test -f app.json || { echo "::error::Missing app.json"; exit 1; }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
@@ -65,8 +67,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
@@ -90,14 +94,16 @@ jobs:
           test -n "$EXPO_TOKEN" || { echo "::error::Missing EXPO_TOKEN secret"; exit 1; }
           # Names, not values, are checked here. Values must be set in Expo's
           # project preview environment and must never be printed in CI logs.
-          npx --yes eas-cli@28.2.0 env:list --environment preview > /tmp/vibin-eas-env-list.txt
+          umask 077
+          listing="$(mktemp "$RUNNER_TEMP/vibin-env.XXXXXXXX")"
+          trap 'rm -f "$listing"' EXIT
+          npx --yes eas-cli@28.2.0 env:list --environment preview > "$listing"
           for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY EXPO_PUBLIC_VIBIN_BACKEND_ENV EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF; do
-            if ! grep -q "$name" /tmp/vibin-eas-env-list.txt; then
+            if ! grep -q "$name" "$listing"; then
               echo "::error::Missing $name in Expo project preview environment. Configure it privately in Expo dashboard."
               exit 1
             fi
           done
-          rm -f /tmp/vibin-eas-env-list.txt
       - name: Build APK through Expo EAS
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -112,7 +118,7 @@ jobs:
           if(url.protocol!=='https:') throw Error('Unsafe APK URL');
           fs.writeFileSync('apk-url.txt',url.href);
           NODE
-          curl --fail --location --retry 3 --output VIBIN-preview.apk "$(cat apk-url.txt)"
+          curl --proto '=https' --proto-redir '=https' --fail --location --retry 3 --output VIBIN-preview.apk "$(cat apk-url.txt)"
           python3 - <<'PY'
           import zipfile
           with zipfile.ZipFile("VIBIN-preview.apk") as z:
@@ -121,7 +127,7 @@ jobs:
               assert any(f.endswith(".dex") for f in files), "Missing Android executable bytecode"
           print("Verified Android APK container")
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: success()
         with:
           name: VIBIN-preview-APK

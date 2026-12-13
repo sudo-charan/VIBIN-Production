@@ -4,12 +4,17 @@ import 'expo-sqlite/localStorage/install';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { validClientConfiguration } from '@/lib/supabaseEnvironment';
 import { createChunkedSecureStorage } from '@/lib/secureSessionStorage';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
 const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabasePublishableKey);
+export const isSupabaseConfigured = validClientConfiguration({
+  url: supabaseUrl,
+  environment: process.env.EXPO_PUBLIC_VIBIN_BACKEND_ENV,
+  approvedProjectRef: process.env.EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF,
+}, supabasePublishableKey);
 
 // Auth tokens live in the platform keystore on native. The web has no keystore, so it uses localStorage.
 const authStorage =

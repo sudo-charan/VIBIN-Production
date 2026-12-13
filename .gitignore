@@ -59,3 +59,4 @@ credentials.json
 *firebase-adminsdk*.json
 eas-build.json
 apk-url.txt
+google-services.json

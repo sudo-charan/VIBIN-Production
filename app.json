@@ -51,6 +51,14 @@
           "color": "#D5FF52",
           "defaultChannel": "activity-updates"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a photo for your VIBIN profile.",
+          "microphonePermission": false,
+          "cameraPermission": false
+        }
       ]
     ],
     "experiments": {

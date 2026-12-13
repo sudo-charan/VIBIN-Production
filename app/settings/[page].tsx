@@ -1,4 +1,4 @@
-import { GithubPasswordForm } from '@/components/auth/GithubPasswordForm';
+import { GooglePasswordForm } from '@/components/auth/GooglePasswordForm';
 import { RecoveryForm } from '@/components/auth/RecoveryForm';
 import { updateNotifications } from '@/lib/services/notificationSession';
 import { useState } from 'react';
@@ -53,7 +53,7 @@ export default function SettingsInfoScreen() {
   const info = pages[page] ?? pages.about;
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const linkedGithub = Platform.OS !== 'web' && session?.user.identities?.some(identity => identity.provider === 'github');
+  const linkedGoogle = Platform.OS !== 'web' && session?.user.identities?.some(identity => identity.provider === 'google');
   const isDelete = page === 'delete-account';
   const changePassword = async () => {
     const email = session?.user.email;
@@ -125,7 +125,7 @@ export default function SettingsInfoScreen() {
         ) : null}
         {page === 'change-password' ? (
           <>
-            {linkedGithub && session && <GithubPasswordForm userId={session.user.id} busy={busy} setBusy={setBusy} />}
+            {linkedGoogle && session && <GooglePasswordForm userId={session.user.id} busy={busy} setBusy={setBusy} />}
             <Text style={styles.emailValue}>{session?.user.email ?? 'No signed-in email found'}</Text>
             <Pressable
               accessibilityRole="button"
@@ -153,8 +153,8 @@ export default function SettingsInfoScreen() {
         ) : null}
         {isDelete ? (
           <View style={{gap:12}}>
-            {linkedGithub && <Pressable accessibilityRole="link" onPress={() => router.push('/settings/change-password')}>
-              <Text style={styles.action}>No VIBIN password? Set one with GitHub first.</Text>
+            {linkedGoogle && <Pressable accessibilityRole="link" onPress={() => router.push('/settings/change-password')}>
+              <Text style={styles.action}>No VIBIN password? Set one with Google first.</Text>
             </Pressable>}
             <Text style={styles.body}>Confirm your password to request deletion and disable access to this account.</Text>
             <TextInput accessibilityLabel="Password for account deletion" secureTextEntry value={deletePassword} onChangeText={setDeletePassword} placeholder="Account password" autoCapitalize="none" style={[styles.emailCard,{color:theme.text}]} />

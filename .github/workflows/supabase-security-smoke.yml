@@ -20,15 +20,17 @@ jobs:
       - name: Verify unauthenticated access is denied
         shell: bash
         env:
-          SUPABASE_URL: https://neuicyvxcsntpiazbjlr.supabase.co
-          # This is the project's public browser/mobile publishable key, NOT a server secret.
-          SUPABASE_PUBLISHABLE_KEY: sb_publishable_ULuzw7x41e6wVEq_iejHtA_Dl3ZzBh4
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          # Publishable client key is provided through Actions secrets; never commit its value.
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json,os,urllib.request,urllib.error
           url=os.environ['SUPABASE_URL']
           apikey=os.environ['SUPABASE_PUBLISHABLE_KEY']
+          if not url.startswith('https://') or not url.endswith('.supabase.co') or not apikey.startswith('sb_publishable_'):
+              raise SystemExit('Configure SUPABASE_URL repository variable and SUPABASE_PUBLISHABLE_KEY Actions secret before this check.')
           def request(path,method='GET',body=None):
               headers={'apikey':apikey, 'content-type':'application/json'}
               data=None if body is None else json.dumps(body).encode()

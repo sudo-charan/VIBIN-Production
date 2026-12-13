@@ -13,7 +13,7 @@ This is a conservative cleanup, not a destructive rewrite. No production user da
 3. Compared **25 local Supabase migration versions** against the **25 applied production versions**; no missing or extra version identifiers. Queried production RLS, public table grants, privileged function exposure, storage bucket policies, and security advisor.
 4. Compared the source for all three deployed Supabase Edge Functions with GitHub. Read deployment JWT verification settings; checked for hardcoded privileged keys.
 5. Reviewed how client Auth tokens are stored and how native/Expo environment values are provided. Examined the tracked-file secret scanner and extended its checks.
-6. Verified CI checks on prior commits; final validation of the last audit commits must be separately confirmed below.
+6. Verified CI checks following the latest code cleanup. [GitHub Actions run #49083531669](https://github.com/sudo-charan/VIBIN-Production/actions/runs/49083531669) passed secret scanning (185 tracked paths), 97 TypeScript syntax checks, 244 local imports, TypeScript, ESLint, all 77 Jest tests, and Expo dependency verification. The Android APK build was in progress at the last check.
 
 ## Cleanup and hardening implemented
 
@@ -65,6 +65,6 @@ The larger screens (activity detail, profile, and activity creation) and `AppSta
 4. **Account deletion:** Request/disable is implemented; complete erasure and retention decisions remain open. Do not delete user records without a reviewed, legally appropriate policy.
 5. **Git history:** Historic publishable-key values may persist; current source-only secret scanning cannot redact old commits, forks or APKs. No evidence of an exposed privileged server key was found in current tracked source, but that is not a guarantee for all past commits.
 6. **Dependencies:** npm's installed dependency security audit and a fresh native run on a physical device are not equivalent to TypeScript/ESLint/Jest and require additional checks. A compiler success is not a privacy certification.
-7. **Build rollout:** Check GitHub Actions after the last commit; old APKs are not a test of this revision.
+7. **Build rollout:** Source validation passed; the APK build job for the updated code is still running. Old APKs are not a test of this revision.
 
 **Avoid:** removing applied migrations, exposing table grants to fix permission problems, putting service-role secrets in any `EXPO_PUBLIC_*` variable, or force-pushing a Git history rewrite without an explicit migration/rotation plan.

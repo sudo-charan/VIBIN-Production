@@ -46,6 +46,8 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Reject committed credential values
+        run: node scripts/check-no-committed-keys.cjs
       - name: Install reproducible dependencies
         run: npm ci --no-audit --no-fund
       - name: Syntax, imports and code checks

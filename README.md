@@ -79,3 +79,13 @@ Run `npm run check:release` with the production variables exported in the shell.
 - A missing Firebase file produces a warning so builds can still exercise other features. An unreadable or mismatched file fails the production check. Test push delivery on a physical device before launch.
 - Record the exact commit, build ID, Android version code and test results. Test email confirmation and password reset, account isolation with two test accounts, profile photo selection, chat recovery, notification removal after logout and the account deletion lifecycle with disposable accounts.
 - Verify the signed production Android App Bundle in internal testing before public rollout. A local JavaScript export or preview APK alone cannot demonstrate production readiness.
+
+## Password recovery rollout
+
+The app accepts a numeric recovery code in **Forgot password** and **Settings → Change password**. The existing reset email request remains in place. In Supabase Auth, add this paragraph to the **Reset password** email template and keep any working reset link for older clients.
+
+```html
+<p>In VIBIN, choose “I have a reset code” and enter <strong>{{ .Token }}</strong>. Never share this code. If you did not request a reset, ignore this email.</p>
+```
+
+Use the code or the link once. Verify delivery with a disposable account before rollout. Test a wrong code, an expired code, a successful reset, and signing in with the new password. Check that the signed-out app stays signed out after recovery. Never include real codes or passwords in logs, screenshots or test fixtures.

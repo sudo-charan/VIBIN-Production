@@ -25,3 +25,19 @@ ios/
 *.aab
 *.zip
 coverage/
+
+# Keep repository-only material out of the native EAS source upload.
+# These remain tracked in GitHub for developers and database migrations.
+.github/
+.vscode/
+docs/
+__tests__/
+supabase/
+imports/
+scripts/
+README.md
+RELEASE_READINESS.md
+RELEASE_TEST_RESULTS.md
+SUPABASE_CONNECTION.md
+FEATURES_1_TO_5_AND_UX.md
+LICENSE

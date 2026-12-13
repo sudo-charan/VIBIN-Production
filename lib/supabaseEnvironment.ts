@@ -7,7 +7,7 @@ export function getSupabaseProjectRef(url: string | undefined): string | null {
   if (!url) return null;
   try {
     const parsed = new URL(url.trim());
-    if (parsed.protocol !== 'https:') return null;
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port || parsed.pathname !== '/' || parsed.search || parsed.hash) return null;
     const host = parsed.hostname.toLowerCase();
     if (!/^[a-z0-9]{20}\.supabase\.co$/.test(host)) return null;
     return host.split('.')[0];

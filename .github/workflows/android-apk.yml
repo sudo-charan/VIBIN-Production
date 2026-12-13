@@ -1,6 +1,10 @@
 name: VIBIN Android test APK
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
   push:
     branches: [main]
@@ -64,7 +68,7 @@ jobs:
         run: npx expo install --check
 
   build-apk:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -90,8 +94,13 @@ jobs:
           sdk = pathlib.Path(os.environ['ANDROID_HOME'])
           manager = sdk / 'cmdline-tools/latest/bin/sdkmanager'
           tools = versions['buildTools']
-          subprocess.run([str(manager), '--install', 'platforms;android-' + versions['compileSdk'],
+          # Android's SDK repository uses a minor version for platform 37.
+          api = versions['compileSdk']
+          platform = 'android-' + ('37.0' if api == '37' else api)
+          subprocess.run([str(manager), '--install', 'platforms;' + platform,
                           'build-tools;' + tools, 'ndk;' + versions['ndkVersion']], check=True)
+          if not (sdk / 'platforms' / platform / 'android.jar').is_file():
+              raise SystemExit(f'Missing android.jar for {platform}')
           with open(os.environ['GITHUB_PATH'], 'a') as paths:
               print(sdk / 'build-tools' / tools, file=paths)
           PY
@@ -114,7 +123,14 @@ jobs:
             -storepass android -keypass android -alias androiddebugkey \
             -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=VIBIN Test'
           mv "$RUNNER_TEMP/test.jks" android/app/debug.keystore
+      - name: Compile workflow changes without backend credentials
+        if: github.event_name == 'pull_request'
+        working-directory: android
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --console=plain
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/VIBIN-test.apk"
       - name: Compile standalone test APK with public client configuration
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           EXPO_PUBLIC_SUPABASE_URL: https://neuicyvxcsntpiazbjlr.supabase.co
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
@@ -146,7 +162,7 @@ jobs:
           print("Verified Android APK container")
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: success()
+        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           name: VIBIN-test-APK
           path: ${{ runner.temp }}/VIBIN-test.apk

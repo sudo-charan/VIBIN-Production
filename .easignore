@@ -1,17 +1,22 @@
-# A custom .easignore replaces .gitignore for EAS upload exclusions.
+# EAS only needs the mobile app and configuration.
+# Keep backend, tests, docs and secrets in GitHub, outside Android build uploads.
 .git/
 .github/
+.vscode/
 node_modules/
 .expo/
 dist/
 web-build/
 android/
 ios/
+coverage/
+__tests__/
+docs/
+supabase/
+imports/
+scripts/
 .env
 .env.*
-!.env.example
-!.env.development.example
-!.env.production.example
 *.jks
 *.keystore
 *.p8
@@ -24,17 +29,6 @@ ios/
 *.apk
 *.aab
 *.zip
-coverage/
-
-# Keep repository-only material out of the native EAS source upload.
-# These remain tracked in GitHub for developers and database migrations.
-.github/
-.vscode/
-docs/
-__tests__/
-supabase/
-imports/
-scripts/
 README.md
 RELEASE_READINESS.md
 RELEASE_TEST_RESULTS.md

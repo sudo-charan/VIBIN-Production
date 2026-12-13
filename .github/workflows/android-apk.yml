@@ -69,21 +69,33 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Verify fixed Expo project and preview backend
+      - name: Verify Expo project and external environment configuration
         run: |
           node - <<'NODE'
           const assert = require('node:assert/strict');
           const app = require('./app.json').expo;
           const preview = require('./eas.json').build?.preview;
-          const env = preview?.env || {};
           assert.equal(app?.extra?.eas?.projectId, '0ca29e1f-9b87-4ba3-9705-01a4f8a7f313');
           assert.equal(app?.android?.package, 'com.sudocharan.vibin');
           assert.equal(preview?.android?.buildType, 'apk');
-          assert.equal(env.EXPO_PUBLIC_SUPABASE_URL, 'https://neuicyvxcsntpiazbjlr.supabase.co');
-          assert.equal(env.EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF, 'neuicyvxcsntpiazbjlr');
-          assert.equal(env.EXPO_PUBLIC_VIBIN_BACKEND_ENV, 'production');
-          assert.match(env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '', /^sb_publishable_/);
+          assert.equal(preview?.environment, 'preview', 'Preview must use Expo-managed environment variables');
+          assert.ok(!preview?.env, 'Never place live Supabase keys in eas.json');
           NODE
+      - name: Check required Expo preview variables
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          test -n "$EXPO_TOKEN" || { echo "::error::Missing EXPO_TOKEN secret"; exit 1; }
+          # Names, not values, are checked here. Values must be set in Expo's
+          # project preview environment and must never be printed in CI logs.
+          npx --yes eas-cli@latest env:list --environment preview --non-interactive > /tmp/vibin-eas-env-list.txt
+          for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY EXPO_PUBLIC_VIBIN_BACKEND_ENV EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF; do
+            if ! grep -q "$name" /tmp/vibin-eas-env-list.txt; then
+              echo "::error::Missing $name in Expo project preview environment. Configure it privately in Expo dashboard."
+              exit 1
+            fi
+          done
+          rm -f /tmp/vibin-eas-env-list.txt
       - name: Build APK through Expo EAS
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

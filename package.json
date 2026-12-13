@@ -50,7 +50,8 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "check:syntax": "node scripts/check-syntax.cjs",
-    "check:imports": "node scripts/check-imports.cjs"
+    "check:imports": "node scripts/check-imports.cjs",
+    "check:secrets": "node scripts/check-no-committed-keys.cjs"
   },
   "jest": {
     "preset": "jest-expo",

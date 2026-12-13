@@ -89,3 +89,16 @@ The app accepts a numeric recovery code in **Forgot password** and **Settings �
 ```
 
 Use the code or the link once. Verify delivery with a disposable account before rollout. Test a wrong code, an expired code, a successful reset, and signing in with the new password. Check that the signed-out app stays signed out after recovery. Never include real codes or passwords in logs, screenshots or test fixtures.
+
+## GitHub sign-in for native builds
+
+The login and signup screens offer GitHub when the configured Supabase project reports GitHub enabled. Existing email forms remain available. No new email sender or custom domain is required for GitHub authentication.
+
+1. Register a [GitHub OAuth App](https://github.com/settings/applications/new). Use VIBIN as its name and the public project page as its homepage if you do not have a website.
+2. Set GitHub's authorization callback URL to `https://neuicyvxcsntpiazbjlr.supabase.co/auth/v1/callback` for this project.
+3. In Supabase Auth → URL Configuration, add exactly `vibin://github-callback` to Redirect URLs. Keep the existing site URL.
+4. In Supabase Auth → Providers → GitHub, enter the OAuth client ID and secret, enable GitHub and save. Keep the secret exclusively in provider settings. Do not commit it or put it in Expo variables.
+5. Install a new native build and reopen Log in. Test cancellation, a new account, a returning account and sign-out. Existing onboarding and eligibility checks still apply. Expo Go and browser login are outside this flow.
+6. For a GitHub-only account, open Settings → Change password, choose a separate VIBIN password and verify with the same GitHub identity. Verify that a different identity cannot change the password. Use a disposable account to test deletion with the VIBIN password.
+
+The browser must return to the running app. If the operating system closes the app before authorization finishes, restart login. The app discards the pending verifier on restart.

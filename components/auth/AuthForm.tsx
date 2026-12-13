@@ -1,3 +1,4 @@
+import { githubAvailable, signInWithGithub } from '@/lib/services/githubAuth';
 import { router } from 'expo-router';
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
@@ -32,6 +33,7 @@ export function AuthForm({ mode }: { mode: Mode; }) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [github, setGithub] = useState(false);
   const [lockSeconds, setLockSeconds] = useState(0);
   const [limiter] = useState(() => createAttemptLimiter());
   const passwordRef = useRef<TextInputInstance>(null);
@@ -92,6 +94,23 @@ export function AuthForm({ mode }: { mode: Mode; }) {
     }
   };
 
+  useEffect(() => {
+    let active = true;
+    if (configured) void githubAvailable().then(enabled => { if (active) setGithub(enabled); });
+    return () => { active = false; };
+  }, [configured]);
+
+  const githubLogin = async () => {
+    if (busy) return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      setFormError(await signInWithGithub());
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const locked = lockSeconds > 0;
   const switchTo = (next: Mode) => {
     if (next !== mode && !busy) router.replace(next === 'sign-in' ? '/sign-in' : '/sign-up');
@@ -127,6 +146,9 @@ export function AuthForm({ mode }: { mode: Mode; }) {
         </View>
       ) : null}
 
+      {github && (
+        <AuthButton label="Continue with GitHub" variant="ghost" disabled={busy || locked} onPress={() => void githubLogin()} />
+      )}
       <View style={styles.form}>
         <AuthTextField
           label="Email"

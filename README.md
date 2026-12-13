@@ -1,67 +1,66 @@
-# VIBIN Production
+# VIBIN
 
-This repository is the **sole GitHub source-of-truth** for the VIBIN mobile application going forward.
+VIBIN is an India-first, 18+ Expo / React Native app for discovering and hosting public, free group activities. The app includes profile onboarding, activity discovery and membership, activity group chat, bookmarks, a monthly activity calendar, polls, host announcements, reports, push notifications and opt-in activity reminders.
 
-> **Repository status (10 December 2026):** Repository initialization is in progress. The mobile application source code has **not yet been imported** here; this README and CI setup do not constitute a working Android build. Do not release or submit an app until the source import, dependency lockfile, tests, and EAS build pass.
+**Status:** Active preview development. Android preview APK builds have completed successfully, but **VIBIN is not approved for a public production launch**. Email delivery, full account erasure, on-device regression testing and two-account authorization tests remain open.
 
-## Application
+## Source of truth
 
-VIBIN is an 18+ activity-based social application built with Expo / React Native, TypeScript, Supabase Auth/Postgres/Storage/Realtime, and Expo Router.
+- GitHub: [sudo-charan/VIBIN-Production](https://github.com/sudo-charan/VIBIN-Production)
+- Expo EAS owner: `charannaik2003`; project ID: `0ca29e1f-9b87-4ba3-9705-01a4f8a7f313`
+- Android package: `com.sudocharan.vibin`
+- Supabase project: `neuicyvxcsntpiazbjlr`, region `ap-south-1`
+- CI: [Android APK](.github/workflows/android-apk.yml), [security smoke tests](.github/workflows/supabase-security-smoke.yml), [push dispatcher](.github/workflows/dispatch-push.yml)
 
-The latest source snapshot is `VIBIN-Expo-GitHub-build-prepared.zip` from the previous ChatGPT handoff. It should be imported **into the repository root**, not into a nested `vibin_src` directory, preserving existing files when the repository has newer changes.
+The original ZIP source import is complete. The `app/`, `components/`, `lib/`, `supabase/` and supporting directories in this repo are now the current maintained source. Do **not** re-import an old ZIP over them.
 
-## Build checklist
+## Development
 
-1. Import and review the mobile app source into the repository root, excluding local `.env` files, service-role credentials and signing keys.
-2. Repair and commit `package-lock.json` to match `package.json` (including `expo-notifications`) and verify Expo SDK package compatibility.
-3. The APK workflow initializes or links Expo EAS using the GitHub `EXPO_TOKEN` secret if `expo.extra.eas.projectId` is missing, then commits the returned project ID. Never invent the ID.
-4. In GitHub, configure the `EXPO_TOKEN` Actions secret. The workflow copies only verified public Supabase configuration from `.env.production.example` into the EAS preview build environment; it does **not** require GitHub Supabase Actions variables. Never store Supabase service-role keys in source or app environments.
-5. Run the [Android APK workflow](.github/workflows/android-apk.yml) manually, then inspect the logs and download its `VIBIN-preview-APK` artifact after a verified successful build.
-6. Test sign-in, hosting, membership approval, chat, private avatars, reminders and push on real Android devices. Account deletion currently stages a request; complete erasure is not yet implemented.
+Use Node.js 22 and npm:
 
-## Production caveats
+```bash
+npm ci
+npm run check:syntax
+npm run check:imports
+npm run typecheck
+npm run lint
+npm test -- --ci
+npx expo install --check
+npm start
+```
 
-- Public Play Store deployment is **not authorized** by APK build setup.
-- Expo push delivery requires authenticated device registration, a working dispatch scheduler and Expo-managed credentials; code alone is insufficient.
-- The Supabase project previously verified for this app is `vibin-production` in Mumbai. Deploy and security-review changes before production use.
-- Keep all future VIBIN branches, pull requests, releases and workflow artifacts **in this repository only**.
+`package-lock.json` is committed. When changing dependencies, update and commit it locally with `npm install`; CI should use `npm ci` and **must not rewrite source or push generated commits**.
 
+Environment examples: `.env.example`, `.env.development.example`, `.env.production.example`. Only `EXPO_PUBLIC_*` settings intended to be public may be included in a mobile build. **Never** put service-role credentials, Expo access tokens, SMTP secrets, or signing keys in the client or git.
 
-## Importing the app into this repository
+## Preview APK
 
-The full VIBIN application archive has **not yet been uploaded to GitHub**. Use the source ZIP in the ChatGPT handoff, not an unrelated repository.
+1. Set the private `EXPO_TOKEN` secret under GitHub Actions secrets.
+2. Run [VIBIN Android APK (EAS)](https://github.com/sudo-charan/VIBIN-Production/actions/workflows/android-apk.yml) or commit a code/config change included in the workflow paths.
+3. CI verifies syntax, imports, TypeScript, lint, Jest and Expo dependency compatibility before invoking Expo EAS `preview`.
+4. The job validates the downloaded APK and publishes a `VIBIN-preview-APK` GitHub artifact (14-day retention). Expo also hosts the preview artifact.
 
-1. Download the verified `VIBIN-Expo-GitHub-build-prepared.zip` artifact provided in the project conversation.
-2. Open [Upload files](https://github.com/sudo-charan/VIBIN-Production/upload/main), choose or create an `imports` directory, and commit the ZIP to **exactly** `imports/VIBIN-Expo-GitHub-build-prepared.zip`. GitHub's browser uploader may not let you create folders directly; if so, first create a harmless `imports/.gitkeep` file.
-3. The ZIP upload on `main` automatically triggers [Import VIBIN source archive](https://github.com/sudo-charan/VIBIN-Production/actions/workflows/import-vibin-source.yml). If the push does not trigger it, open the link and select **Run workflow**.
-4. The importer checks archive paths/credential exclusions, extracts files to the repository root, regenerates the npm lockfile online, verifies `npm ci`, deletes the uploaded ZIP, and commits the imported project. The workflow will report installation/version errors; those must be fixed before proceeding.
-5. Check that `package.json`, `app.json`, `app/(tabs)/index.tsx`, and `package-lock.json` appear at the repository root. Then run the code checks. Do not assume the import succeeded merely because the ZIP uploaded.
+Preview APKs are not Google Play production releases. The `production` EAS profile is separate and requires an explicit release decision.
 
-## Connecting Expo and producing an APK
+## Supabase
 
-- After source import, the APK GitHub workflow uses `EXPO_TOKEN` to run `eas init --force --non-interactive` if needed and commits the real `expo.extra.eas.projectId` and a preview-only Android application ID (`com.sudocharan.vibin`). This requires permission to create projects under the Expo account associated with the token. The Android ID must be reviewed before any store release.
-- Configure `EXPO_TOKEN` as a protected repository Actions secret. The source archive's `.env.production.example` provides the required public Supabase configuration for the EAS preview profile. No Supabase service-role key is needed or allowed in this workflow.
-- When the import and project link are verified, run [VIBIN Android APK (EAS)](https://github.com/sudo-charan/VIBIN-Production/actions/workflows/android-apk.yml) from `main`.
-- A successful action validates the APK container and uploads it to Actions as `VIBIN-preview-APK`. It is not an app store submission.
+- Database migrations: `supabase/migrations/` — **retain all applied migration history**.
+- Database authorization tests: `supabase/tests/database/`.
+- Edge Functions: `supabase/functions/delete-account`, `member-avatar` and `dispatch-push`.
+- App access is via narrowly scoped Supabase RPCs. Many `public` tables deliberately do **not** expose direct SELECT to authenticated clients; do not grant broad access as a workaround.
+- Security smoke tests check that anonymous callers cannot access private data, social RPCs or privileged Edge Functions.
 
-## Push dispatch
+The [push dispatcher](.github/workflows/dispatch-push.yml) runs on a schedule and requires matching private `VIBIN_PUSH_DISPATCH_SECRET` in GitHub Actions and Supabase Edge Function secrets. No hardcoded server secret is permitted.
 
-This repository includes [Dispatch VIBIN push notifications](https://github.com/sudo-charan/VIBIN-Production/actions/workflows/dispatch-push.yml). It requires the **same** high-entropy `VIBIN_PUSH_DISPATCH_SECRET` configured securely as both a repository Actions secret and a Supabase Edge Function secret. Until configured, scheduled dispatch fails closed. Push delivery also needs a correctly signed device build and Expo push credentials.
+## Remaining launch blockers
 
-## Security
+- **Signup email:** configure a real custom SMTP provider, verified sender domain and Auth URL/redirect settings in Supabase; test confirmation, resend and password-reset mail. [Issue #4](https://github.com/sudo-charan/VIBIN-Production/issues/4).
+- **Account deletion:** the verified deletion request disables access, but permanent data removal and approved retention policies are unfinished. [Issue #3](https://github.com/sudo-charan/VIBIN-Production/issues/3).
+- **Security and functionality:** test as a host and unrelated user/approved member, including activity membership, group polls, reactions, location privacy, unread chat, push and reminders.
+- **Release:** review Android signing, store listing, privacy disclosures and production builds before distributing publicly.
 
-This repository is currently **public**. Treat all uploaded app code, migrations, documentation and binary assets as public information. Never include production user exports, private credentials, service-role keys or real `.env` files. Before a public launch, finish retention-aware account erasure, privileged RPC review, and device testing.
+See [feature scope and known limitations](docs/FEATURES_1_2_3_4_5_7_8_13_2026-12-11.md) and [stability/privacy review](docs/STABILITY_AND_PRIVACY_REVIEW_2026-12-11.md).
 
-## Backend source and security checks (verified)
+## Repository safety
 
-The **mobile application source** is not imported yet, but current production Supabase Edge Function sources are tracked in this repository:
-
-- `supabase/functions/delete-account/index.ts` — password-confirmed deletion *request* only; final account erasure is not implemented.
-- `supabase/functions/member-avatar/index.ts` — private member photo access through authorized activity context.
-- `supabase/functions/dispatch-push/index.ts` — deployed as live version 2; stops dispatch for inactive accounts, removes invalid Expo device addresses, and retries failed push provider tickets.
-
-The [weekly anonymous security smoke workflow](https://github.com/sudo-charan/VIBIN-Production/actions/workflows/supabase-security-smoke.yml) checks fail-closed behavior without server secrets. **It is committed but has not been demonstrated passing in a GitHub Actions run.**
-
-Supabase API URL and `sb_publishable_...` key are public client configuration and were checked against the connected production project. Never obtain or commit a secret/service-role key for mobile use. Service-role credentials stay in the protected Supabase Edge Function environment.
-
-The source import workflow preserves the three committed Edge Function files rather than overwriting them with older ZIP versions.
+This is a public repo. Never commit production user exports, real `.env` files, Supabase service-role tokens, SMTP passwords, signing credentials or APKs. Keep historical migrations and security tests. Any removal of production data, deployed Edge Functions, or previously applied database objects needs a separate, reviewed migration and privacy impact assessment.

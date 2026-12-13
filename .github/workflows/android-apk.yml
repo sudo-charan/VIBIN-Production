@@ -1,4 +1,4 @@
-name: VIBIN Android APK (EAS)
+name: VIBIN Android test APK
 
 on:
   workflow_dispatch:
@@ -64,6 +64,7 @@ jobs:
         run: npx expo install --check
 
   build-apk:
+    if: github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -76,54 +77,70 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Verify Expo project and external environment configuration
+      - name: Prepare Android SDK for the installed React Native version
         run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 is required}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          python3 - <<'PY'
+          import os, pathlib, subprocess, tomllib
+          versions = tomllib.loads(pathlib.Path('node_modules/react-native/gradle/libs.versions.toml').read_text())['versions']
+          sdk = pathlib.Path(os.environ['ANDROID_HOME'])
+          manager = sdk / 'cmdline-tools/latest/bin/sdkmanager'
+          tools = versions['buildTools']
+          subprocess.run([str(manager), '--install', 'platforms;android-' + versions['compileSdk'],
+                          'build-tools;' + tools, 'ndk;' + versions['ndkVersion']], check=True)
+          with open(os.environ['GITHUB_PATH'], 'a') as paths:
+              print(sdk / 'build-tools' / tools, file=paths)
+          PY
+          df -h "$RUNNER_TEMP"
+      - name: Generate separate VIBIN Test app and temporary test key
+        run: |
+          set -euo pipefail
           node - <<'NODE'
-          const assert = require('node:assert/strict');
-          const app = require('./app.json').expo;
-          const preview = require('./eas.json').build?.preview;
-          assert.equal(app?.extra?.eas?.projectId, '0ca29e1f-9b87-4ba3-9705-01a4f8a7f313');
-          assert.equal(app?.android?.package, 'com.sudocharan.vibin');
-          assert.equal(preview?.android?.buildType, 'apk');
-          assert.equal(preview?.environment, 'preview', 'Preview must use Expo-managed environment variables');
-          assert.ok(!preview?.env, 'Never place live Supabase keys in eas.json');
+          const fs = require('node:fs');
+          const app = require('./app.json');
+          app.expo.name = 'VIBIN Test';
+          app.expo.android.package = 'com.sudocharan.vibin.preview';
+          fs.writeFileSync('app.json', JSON.stringify(app));
           NODE
-      - name: Check required Expo preview variables
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
-          test -n "$EXPO_TOKEN" || { echo "::error::Missing EXPO_TOKEN secret"; exit 1; }
-          # Names, not values, are checked here. Values must be set in Expo's
-          # project preview environment and must never be printed in CI logs.
+          npx --no-install expo prebuild --platform android --no-install
+          grep -Fq "applicationId 'com.sudocharan.vibin.preview'" android/app/build.gradle
+          # Replace the Expo template debug key with a unique disposable key.
           umask 077
-          listing="$(mktemp "$RUNNER_TEMP/vibin-env.XXXXXXXX")"
-          trap 'rm -f "$listing"' EXIT
-          npx --yes eas-cli@28.2.0 env:list --environment preview > "$listing"
-          for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY EXPO_PUBLIC_VIBIN_BACKEND_ENV EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF; do
-            if ! grep -q "$name" "$listing"; then
-              echo "::error::Missing $name in Expo project preview environment. Configure it privately in Expo dashboard."
-              exit 1
-            fi
-          done
-      - name: Build APK through Expo EAS
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storetype JKS \
+            -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=VIBIN Test'
+          mv "$RUNNER_TEMP/test.jks" android/app/debug.keystore
+      - name: Compile standalone test APK with public client configuration
         env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          CI: '1'
+          EXPO_PUBLIC_SUPABASE_URL: https://neuicyvxcsntpiazbjlr.supabase.co
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          EXPO_PUBLIC_VIBIN_BACKEND_ENV: production
+          EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF: neuicyvxcsntpiazbjlr
         run: |
-          npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --wait --json > eas-build.json
-          node - <<'NODE'
-          const fs=require('fs'); const raw=JSON.parse(fs.readFileSync('eas-build.json','utf8'));
-          const build=Array.isArray(raw)?raw[0]:raw;
-          if(String(build?.status).toUpperCase()!=='FINISHED'||!build?.artifacts?.buildUrl) throw Error('EAS did not report a finished build with an artifact');
-          const url=new URL(build.artifacts.buildUrl);
-          if(url.protocol!=='https:') throw Error('Unsafe APK URL');
-          fs.writeFileSync('apk-url.txt',url.href);
-          NODE
-          curl --proto '=https' --proto-redir '=https' --fail --location --retry 3 --output VIBIN-preview.apk "$(cat apk-url.txt)"
+          set -euo pipefail
+          if [[ ! "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" =~ ^sb_publishable_[A-Za-z0-9_-]{16,}$ ]]; then
+            echo "::error::Set the GitHub Actions SUPABASE_PUBLISHABLE_KEY to the public client key used by the Supabase smoke checks."
+            exit 1
+          fi
+          cd android
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --console=plain
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/VIBIN-test.apk"
+      - name: Verify APK signature, package and contents
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          apksigner verify VIBIN-test.apk
+          aapt2 dump badging VIBIN-test.apk > apk-badging.txt
+          grep -Fq "package: name='com.sudocharan.vibin.preview'" apk-badging.txt
           python3 - <<'PY'
           import zipfile
-          with zipfile.ZipFile("VIBIN-preview.apk") as z:
+          with zipfile.ZipFile("VIBIN-test.apk") as z:
               files=set(z.namelist())
+              assert "assets/index.android.bundle" in files, "Missing standalone JS bundle"
               assert "AndroidManifest.xml" in files, "Missing Android manifest"
               assert any(f.endswith(".dex") for f in files), "Missing Android executable bytecode"
           print("Verified Android APK container")
@@ -131,7 +148,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: success()
         with:
-          name: VIBIN-preview-APK
-          path: VIBIN-preview.apk
+          name: VIBIN-test-APK
+          path: ${{ runner.temp }}/VIBIN-test.apk
           retention-days: 14
           if-no-files-found: error

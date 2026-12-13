@@ -64,6 +64,8 @@ The [push dispatcher](.github/workflows/dispatch-push.yml) runs on a schedule an
 
 See [feature scope and known limitations](docs/FEATURES_1_2_3_4_5_7_8_13_2026-12-11.md) and [stability/privacy review](docs/STABILITY_AND_PRIVACY_REVIEW_2026-12-11.md).
 
+For current architecture, unused-dependency decisions, production access controls and credential findings, see the [deep repository, Expo and Supabase audit](docs/DEEP_CODE_SECURITY_AUDIT_2026-12-13.md).
+
 ## Repository safety
 
 This is a public repo. Never commit production user exports, real `.env` files, Supabase service-role tokens, SMTP passwords, signing credentials or APKs. Keep historical migrations and security tests. Any removal of production data, deployed Edge Functions, or previously applied database objects needs a separate, reviewed migration and privacy impact assessment.

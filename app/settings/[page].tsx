@@ -1,3 +1,4 @@
+import { updateNotifications } from '@/lib/services/notificationSession';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -91,8 +92,10 @@ export default function SettingsInfoScreen() {
     if (!id || busy) return;
     setBusy(true); setMessage(null);
     try {
-      await setActivityRemindersEnabled(id, enabled);
-      if (enabled) await syncActivityReminders(id, activities, new Set([...joinedIds, ...hostedIds]));
+      await updateNotifications(id, async () => {
+        await setActivityRemindersEnabled(id, enabled);
+        if (enabled) await syncActivityReminders(id, activities, new Set([...joinedIds, ...hostedIds]));
+      });
       setMessage(enabled ? 'Activity reminders are enabled on this device.' : 'Scheduled activity reminders have been disabled.');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to change reminder settings.'); }
     finally { setBusy(false); }
@@ -101,7 +104,7 @@ export default function SettingsInfoScreen() {
     const id = session?.user.id;
     if (!id || busy) return;
     setBusy(true); setMessage(null);
-    try { if (enabled) await enablePushForUser(id); else await disablePushForUser(id);
+    try { await updateNotifications(id, () => enabled ? enablePushForUser(id) : disablePushForUser(id));
       setMessage(enabled ? 'Push notifications enabled for this device.' : 'Push notifications disabled for this device.');
     } catch (error) {setMessage(error instanceof Error ? error.message : 'Notification settings could not be updated.');}
     finally {setBusy(false);}

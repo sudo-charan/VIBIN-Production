@@ -19,12 +19,20 @@ export async function setActivityRemindersEnabled(userId: string, enabled: boole
     if (!result.granted) throw Error('Notification permission was not granted. You can enable it in your device settings.');
   }
   await SecureStore.setItemAsync(key(userId), enabled ? 'yes' : 'no');
-  if (!enabled) await clearActivityReminders();
+  if (!enabled) await clearActivityReminders(userId);
 }
 
-async function clearActivityReminders() {
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-  await Promise.all(scheduled.filter((n) => n.content.data?.source === marker).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+export async function clearActivityReminders(userId: string) {
+  if (Platform.OS === 'web') return;
+  const results = await Promise.allSettled([
+    SecureStore.deleteItemAsync(key(userId)),
+    Notifications.getAllScheduledNotificationsAsync().then(async scheduled => {
+      const own = scheduled.filter(n => n.content.data?.source === marker && n.content.data.userId === userId);
+      const cancellations = await Promise.allSettled(own.map(n => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+      if (cancellations.some(r => r.status === 'rejected')) throw Error('Could not cancel all reminders.');
+    }),
+  ]);
+  if (results.some(r => r.status === 'rejected')) throw Error('Could not clear reminders.');
 }
 
 /** Called when joined/hosted activities change. Only schedules future, authorized activities. */

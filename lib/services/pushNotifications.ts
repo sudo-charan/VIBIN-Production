@@ -33,6 +33,10 @@ export async function enablePushForUser(userId: string): Promise<void> {
   await SecureStore.setItemAsync(`vibin-push-${userId}`,token).catch(()=>undefined);
 }
 
+export async function forgetPushToken(userId: string) {
+  if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(`vibin-push-${userId}`);
+}
+
 export async function disablePushForUser(userId: string): Promise<void> {
   if (!supabase || !isApprovedDevelopmentSupabaseTarget()) throw new Error('Supabase is not configured for this project.');
   const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
@@ -42,6 +46,6 @@ export async function disablePushForUser(userId: string): Promise<void> {
     if (!token) return;
     const {error}=await supabase.from('device_push_tokens').delete().eq('user_id',userId).eq('token',token);
     if(error) throw error;
-    await SecureStore.deleteItemAsync(`vibin-push-${userId}`).catch(()=>undefined);
+    await forgetPushToken(userId);
   } catch { throw new Error('Could not disable notifications for this device.'); }
 }

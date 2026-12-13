@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { authService } from '@/lib/services/authService';
 import { localProfileService } from '@/lib/services/localProfileService';
 import { isApprovedDevelopmentSupabaseTarget } from '@/lib/supabaseEnvironment';
-import { disablePushForUser } from '@/lib/services/pushNotifications';
+import { setNotificationOwner, endNotifications } from '@/lib/services/notificationSession';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { BackendProfilePatch } from '@/lib/services/profileBackendService';
 import type { LocalProfile } from '@/types/profile';
@@ -89,6 +89,7 @@ export function AuthStateProvider({ children }: { children: React.ReactNode; }) 
     const unsubscribe = authService.subscribe((_event, nextSession) => {
       const nextUserId = nextSession?.user.id ?? null;
       const userChanged = activeUserId.current !== nextUserId;
+      if (userChanged) setNotificationOwner(nextUserId);
       activeUserId.current = nextUserId;
       setSession(nextSession);
       if (!nextSession) {
@@ -133,8 +134,13 @@ export function AuthStateProvider({ children }: { children: React.ReactNode; }) 
 
   const signOut = useCallback(async () => {
     const signedOutUser = activeUserId.current;
-    if (signedOutUser) await disablePushForUser(signedOutUser).catch(() => undefined);
-    await authService.signOut();
+    if (signedOutUser) await endNotifications(signedOutUser, 'logout');
+    try {
+      await authService.signOut();
+    } catch (error) {
+      setNotificationOwner(activeUserId.current);
+      throw error;
+    }
     // Device-only data must not survive a deliberate sign-out.
     if (signedOutUser) localProfileService.remove(signedOutUser);
   }, []);

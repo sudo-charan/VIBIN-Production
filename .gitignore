@@ -44,3 +44,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Build artifacts and local test output
+*.apk
+*.aab
+coverage/
+*.log

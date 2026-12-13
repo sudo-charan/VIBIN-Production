@@ -32,16 +32,18 @@ npm start
 
 `package-lock.json` is committed. When changing dependencies, update and commit it locally with `npm install`; CI should use `npm ci` and **must not rewrite source or push generated commits**.
 
-Environment examples: `.env.example`, `.env.development.example`, `.env.production.example` contain **placeholders only**. Configure the `preview` environment on your [Expo EAS project](https://expo.dev/) with `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_VIBIN_BACKEND_ENV`, and `EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF`. The Android workflow intentionally fails until these values are set on Expo. The security smoke workflow separately requires a GitHub Actions `SUPABASE_PUBLISHABLE_KEY` secret and `SUPABASE_URL` repository variable. See [credential exposure response](docs/CREDENTIAL_EXPOSURE_RESPONSE_2026-12-13.md).
+Environment examples: `.env.example`, `.env.development.example`, `.env.production.example` contain **placeholders only**. Configure the `preview` environment on your [Expo EAS project](https://expo.dev/) with `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_VIBIN_BACKEND_ENV`, and `EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF`. The standalone GitHub test build uses the public client configuration described below. The security smoke workflow separately requires a GitHub Actions `SUPABASE_PUBLISHABLE_KEY` secret and `SUPABASE_URL` repository variable. See [credential exposure response](docs/CREDENTIAL_EXPOSURE_RESPONSE_2026-12-13.md).
 
 Run `npm run check:secrets` before committing. The check rejects key-shaped literals. **Never** put service-role credentials, Expo access tokens, SMTP passwords, signing keys or private keys in the mobile app or git. `EXPO_PUBLIC_*` variables are bundled into the app, so they are **not secret** even when managed outside source control.
 
-## Preview APK
+## Android test APK
 
-1. Set the private `EXPO_TOKEN` secret under GitHub Actions secrets.
-2. Run [VIBIN Android APK (EAS)](https://github.com/sudo-charan/VIBIN-Production/actions/workflows/android-apk.yml) or commit a code/config change included in the workflow paths.
-3. CI verifies syntax, imports, TypeScript, lint, Jest and Expo dependency compatibility before invoking Expo EAS `preview`.
-4. The job validates the downloaded APK and publishes a `VIBIN-preview-APK` GitHub artifact (14-day retention). Expo also hosts the preview artifact.
+1. Configure the GitHub Actions secret `SUPABASE_PUBLISHABLE_KEY` with the same public client key used by the Supabase smoke checks. The test APK connects to the live VIBIN backend. Use test accounts and avoid real user data.
+2. Run [VIBIN Android test APK](https://github.com/sudo-charan/VIBIN-Production/actions/workflows/android-apk.yml) on `main`. Merging app or workflow changes into main also starts the build.
+3. Download **VIBIN-test-APK** from the successful run's Artifacts section within 14 days. Unzip it and install `VIBIN-test.apk`. It includes the JS bundle and runs without Metro.
+4. The test app uses `com.sudocharan.vibin.preview` and a fresh signing key each run. It installs alongside VIBIN. To replace a previous **VIBIN Test** build, uninstall only that test app first. Its local data will be cleared. If Android asks which app should open a GitHub login callback, choose VIBIN Test.
+
+Compilation runs on a standard GitHub Linux runner without Expo cloud build credits, an Expo token or the release signing key. The workflow verifies the signature, package name and APK contents. This build has no Firebase client configuration for the test package. Use the original EAS preview profile for push delivery tests and for updates signed with the existing VIBIN key.
 
 Preview APKs are not Google Play production releases. The `production` EAS profile is separate and requires an explicit release decision.
 

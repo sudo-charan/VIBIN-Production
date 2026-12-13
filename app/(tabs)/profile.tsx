@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCurrentTime } from '@/lib/hooks/useCurrentTime';
+import { useMemo, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Camera, ChevronRight, MapPin, MoreHorizontal, Settings2, X } from 'lucide-react-native';
@@ -6,66 +7,29 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthState } from '@/components/AuthState';
 import { useAppState } from '@/components/AppState';
 import { ActivityCover } from '@/components/ActivityCover';
-import { formatSchedule } from '@/constants/dateTime';
+import { activityTabs, groupProfileActivities, type ActivityTab } from '@/lib/profileActivities';
 import { firstCharacter } from '@/constants/text';
 import { theme } from '@/constants/theme';
 import type { Activity } from '@/types/activity';
-
-type ActivityTab = 'Hosted' | 'Joined' | 'Past' | 'Cancelled';
-const activityTabs: ActivityTab[] = ['Hosted', 'Joined', 'Past', 'Cancelled'];
 
 export default function ProfileScreen() {
   const { signOut } = useAuthState();
   const { profile, profileService, activities, memberships, userId } = useAppState();
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  const now = useCurrentTime();
   const [activeTab, setActiveTab] = useState<ActivityTab>('Hosted');
   const [showAllInterests, setShowAllInterests] = useState(false);
   const [moreVisible, setMoreVisible] = useState(false);
   const [photoActionsVisible, setPhotoActionsVisible] = useState(false);
   const [photoViewerVisible, setPhotoViewerVisible] = useState(false);
 
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
 
-  const ownActivities = activities.filter((item) => item.hostId === userId);
-  const approvedIds = new Set(
-    memberships
-      .filter((item) => item.userId === profile.id && item.status === 'approved')
-      .map((item) => item.activityId),
+  const { tabs, hostedCount, joinedCount } = useMemo(
+    () => groupProfileActivities(activities, memberships, userId, now),
+    [activities, memberships, userId, now],
   );
-  const joinedActivities = activities.filter(
-    (item) =>
-      approvedIds.has(item.id) &&
-      item.hostId !== userId &&
-      item.status === 'published' &&
-      new Date(item.startsAt).getTime() > now,
-  );
-  const pastActivities = activities.filter(
-    (item) => item.status === 'completed' && (item.hostId === userId || approvedIds.has(item.id)),
-  );
-  const cancelledActivities = activities.filter(
-    (item) =>
-      item.status === 'cancelled' &&
-      (item.hostId === userId ||
-        memberships.some(
-          (membership) =>
-            membership.activityId === item.id && membership.userId === profile.id && membership.status === 'cancelled',
-        )),
-  );
-  const listedActivities = useMemo(() => {
-    if (activeTab === 'Hosted')
-      return ownActivities.filter((item) => item.status !== 'cancelled' && item.status !== 'completed');
-    if (activeTab === 'Joined') return joinedActivities;
-    if (activeTab === 'Past') return pastActivities;
-    return cancelledActivities;
-  }, [activeTab, ownActivities, joinedActivities, pastActivities, cancelledActivities]);
-  const joinedCount = new Set(
-    [...approvedIds].filter((id) => activities.some((activity) => activity.id === id && activity.hostId !== userId)),
-  ).size;
+  const listedActivities = tabs[activeTab];
   const profileSteps = [Boolean(profile.displayName.trim()), Boolean(profile.username.trim()), Boolean(profile.bio.trim()), Boolean(profile.city.trim()), Boolean(profile.avatarUri), profile.interests.length > 0];
   const completion = Math.round((profileSteps.filter(Boolean).length / profileSteps.length) * 100);
   const visibleInterests = showAllInterests ? profile.interests : profile.interests.slice(0, 6);
@@ -170,7 +134,7 @@ export default function ProfileScreen() {
           <Text style={styles.completionSub}>Add a photo, bio, city and interests to help people recognize you.</Text>
         </Pressable>
         <View style={styles.stats}>
-          <Stat count={ownActivities.length} label="Hosted" />
+          <Stat count={hostedCount} label="Hosted" />
           <View style={styles.statDivider} />
           <Stat count={joinedCount} label="Joined" />
           <View style={styles.statDivider} />
@@ -479,8 +443,8 @@ function ActivityCard({ activity, label }: { activity: Activity; label: string; 
           {activity.title}
         </Text>
         <Text style={styles.activityDate}>
-          {formatSchedule(activity.startsAt, activity.endsAt).date} ·{' '}
-          {formatSchedule(activity.startsAt, activity.endsAt).startTime}
+          {activity.date} ·{' '}
+          {activity.startTime}
         </Text>
         <Text style={styles.participantText}>{activity.participantCount} participants</Text>
       </View>

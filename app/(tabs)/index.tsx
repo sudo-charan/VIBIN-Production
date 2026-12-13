@@ -1,3 +1,4 @@
+import { useCurrentTime } from '@/lib/hooks/useCurrentTime';
 import { router } from 'expo-router';
 import { Bell, MapPin, Search, SlidersHorizontal, Map, Sparkles, Bookmark } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
@@ -49,11 +50,7 @@ export default function ExploreScreen() {
   const [filters, setFilters] = useState<ExploreFilters>(() => defaultFilters(profile.city));
   const [filterVisible, setFilterVisible] = useState(false);
   const [locationVisible, setLocationVisible] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useCurrentTime();
 
   const patchFilters = (patch: Partial<ExploreFilters>) => setFilters((current) => ({ ...current, ...patch }));
   const resetFilters = () => setFilters(defaultFilters(profile.city));

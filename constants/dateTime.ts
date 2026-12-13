@@ -33,6 +33,19 @@ export function formatClockTime(iso: string | undefined) {
   return Number.isNaN(value.getTime()) ? '' : indiaTime.format(value);
 }
 
+export function indiaDateInput(value: string) {
+  const { year, month, day } = getIndiaDateParts(new Date(value));
+  return [year, String(month).padStart(2, '0'), String(day).padStart(2, '0')].join('-');
+}
+
+const inputClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: INDIA_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+export function indiaTimeInput(value: string) {
+  return inputClock.format(new Date(value));
+}
+
 export function parseIndiaDateTime(date: string, time: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
   const value = new Date(`${date}T${time}:00+05:30`);

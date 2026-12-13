@@ -13,5 +13,3 @@ export const activityCategories = [
   'Photography',
   'Music',
 ] as const;
-
-export type ActivityCategory = (typeof activityCategories)[number];

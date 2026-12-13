@@ -1,3 +1,5 @@
+import { ActivityConfirmation, type ConfirmationKind } from '@/components/activity/ActivityConfirmation';
+import { useCurrentTime } from '@/lib/hooks/useCurrentTime';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ArrowLeft, CalendarDays, Clock, MapPin, MoreHorizontal, Share2, Users } from 'lucide-react-native';
@@ -8,7 +10,7 @@ import { ActivityCover } from '@/components/ActivityCover';
 import { firstCharacter, normalizeUserText } from '@/constants/text';
 import { limits } from '@/constants/limits';
 import { theme } from '@/constants/theme';
-import { formatSchedule, parseIndiaDateTime, validateFutureSchedule } from '@/constants/dateTime';
+import { indiaDateInput, indiaTimeInput, formatSchedule, parseIndiaDateTime, validateFutureSchedule } from '@/constants/dateTime';
 import { CalendarClockPicker } from '@/components/CalendarClockPicker';
 
 export default function ActivityDetailsScreen() {
@@ -37,18 +39,12 @@ export default function ActivityDetailsScreen() {
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editLocation, setEditLocation] = useState('');
-  const [leaveVisible, setLeaveVisible] = useState(false);
+  const [confirmation, setConfirmation] = useState<ConfirmationKind | null>(null);
   const [moreVisible, setMoreVisible] = useState(false);
-  const [deleteDraftVisible, setDeleteDraftVisible] = useState(false);
-
-  const [cancelVisible, setCancelVisible] = useState(false);
+  const actionPending = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  const now = useCurrentTime(30_000);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
   // Feedback from joining or leaving one activity must not linger on the next one.
   useEffect(() => {
     clearFeedback();
@@ -108,17 +104,33 @@ export default function ActivityDetailsScreen() {
     }
   };
   const run = async (
-    action: Promise<{ ok: true; } | { ok: false; error: string; }>,
+    action: () => Promise<{ ok: true; } | { ok: false; error: string; }>,
     successMessage = 'Changes saved.',
   ) => {
-    if (busy) return false;
+    if (actionPending.current) return false;
+    actionPending.current = true;
     setBusy(true);
     try {
-      const result = await action;
+      const result = await action();
       setShareMessage(result.ok ? successMessage : result.error);
       return result.ok;
+    } catch {
+      setShareMessage('Could not confirm the change. Refresh and try again.');
+      return false;
     } finally {
+      actionPending.current = false;
       setBusy(false);
+    }
+  };
+  const confirmAction = async (kind: ConfirmationKind) => {
+    const actions = {
+      leave: () => run(() => membershipService.leave(activity.id), 'You left the activity.'),
+      cancel: () => run(() => activityService.cancel(activity.id), 'Activity cancelled.'),
+      deleteDraft: () => run(() => activityService.deleteDraft(activity.id), 'Draft deleted.'),
+    };
+    if (await actions[kind]()) {
+      setConfirmation(null);
+      if (kind === 'deleteDraft') router.back();
     }
   };
   const saveActivityDetails = () => {
@@ -130,7 +142,7 @@ export default function ActivityDetailsScreen() {
       return;
     }
     void run(
-      activityService.updateDraft(activity.id, {
+      () => activityService.updateDraft(activity.id, {
         title: nextTitle,
         description: nextDescription,
         location: nextLocation,
@@ -150,10 +162,10 @@ export default function ActivityDetailsScreen() {
       setShareMessage('Choose a valid date and time.');
       return;
     }
-    await run(activityService.reschedule(activity.id, start.toISOString(), end.toISOString()), 'Activity rescheduled.');
+    await run(() => activityService.reschedule(activity.id, start.toISOString(), end.toISOString()), 'Activity rescheduled.');
   };
   const saveCapacity = () =>
-    void run(activityService.updateCapacity(activity.id, Number(currentCapacity)), 'Activity capacity updated.');
+    void run(() => activityService.updateCapacity(activity.id, Number(currentCapacity)), 'Activity capacity updated.');
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView ref={scrollRef}>
@@ -336,9 +348,9 @@ export default function ActivityDetailsScreen() {
                 <>
                   <Action
                     label="Publish draft"
-                    onPress={() => void run(activityService.publish(activity.id), 'Activity published.')}
+                    onPress={() => void run(() => activityService.publish(activity.id), 'Activity published.')}
                   />
-                  <Action label="Delete draft" danger onPress={() => setDeleteDraftVisible(true)} />
+                  <Action label="Delete draft" danger onPress={() => setConfirmation('deleteDraft')} />
                 </>
               ) : null}
               {activity.status === 'published' ? (
@@ -346,9 +358,9 @@ export default function ActivityDetailsScreen() {
                   <Action
                     label="Mark completed"
                     disabled={!ended}
-                    onPress={() => void run(activityService.complete(activity.id), 'Activity marked completed.')}
+                    onPress={() => void run(() => activityService.complete(activity.id), 'Activity marked completed.')}
                   />
-                  <Action label="Cancel activity" danger onPress={() => setCancelVisible(true)} />
+                  <Action label="Cancel activity" danger onPress={() => setConfirmation('cancel')} />
                 </>
               ) : null}
               {isDraft || isPublished ? (
@@ -415,12 +427,12 @@ export default function ActivityDetailsScreen() {
                   <Text style={styles.requestName}>{request.displayName} · pending</Text>
                   <Action
                     label="Approve"
-                    onPress={() => void run(membershipService.review(request.id, true), 'Request approved.')}
+                    onPress={() => void run(() => membershipService.review(request.id, true), 'Request approved.')}
                   />
                   <Action
                     label="Reject"
                     danger
-                    onPress={() => void run(membershipService.review(request.id, false), 'Request rejected.')}
+                    onPress={() => void run(() => membershipService.review(request.id, false), 'Request rejected.')}
                   />
                 </View>
               ))}
@@ -431,7 +443,7 @@ export default function ActivityDetailsScreen() {
                     <Text style={styles.requestName}>{request.displayName} · rejected</Text>
                     <Action
                       label="Reopen request"
-                      onPress={() => void run(membershipService.reopen(request.id), 'Request reopened.')}
+                      onPress={() => void run(() => membershipService.reopen(request.id), 'Request reopened.')}
                     />
                   </View>
                 ))}
@@ -444,12 +456,12 @@ export default function ActivityDetailsScreen() {
             />
           ) : null}
           {member?.status === 'approved' ? (
-            <Action label="Leave activity" danger onPress={() => setLeaveVisible(true)} />
+            <Action label="Leave activity" danger onPress={() => setConfirmation('leave')} />
           ) : member?.status === 'pending' ? (
             <Action
               label="Withdraw join request"
               danger
-              onPress={() => void run(membershipService.leave(activity.id), 'Join request withdrawn.')}
+              onPress={() => void run(() => membershipService.leave(activity.id), 'Join request withdrawn.')}
             />
           ) : null}
         </View>
@@ -492,90 +504,14 @@ export default function ActivityDetailsScreen() {
           </Text>
         </View>
       )}
-      <Modal visible={leaveVisible} transparent animationType="fade" onRequestClose={() => setLeaveVisible(false)}>
-        <View style={styles.overlay}>
-          <View accessibilityViewIsModal style={styles.dialog}>
-            <Text accessibilityRole="header" style={styles.section}>
-              Leave this activity?
-            </Text>
-            <Text style={styles.muted}>Your seat will become available to another participant.</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                void run(membershipService.leave(activity.id), 'You left the activity.').then((ok) => {
-                  if (ok) setLeaveVisible(false);
-                });
-              }}
-              style={styles.dangerButton}
-            >
-              <Text style={styles.dangerButtonText}>Leave activity</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => setLeaveVisible(false)} style={styles.actionButton}>
-              <Text style={styles.action}>Keep activity</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-      <Modal visible={cancelVisible} transparent animationType="fade" onRequestClose={() => setCancelVisible(false)}>
-        <View style={styles.overlay}>
-          <View accessibilityViewIsModal style={styles.dialog}>
-            <Text accessibilityRole="header" style={styles.section}>
-              Cancel this activity?
-            </Text>
-            <Text style={styles.muted}>The activity will be marked cancelled and its group chat will close.</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                void run(activityService.cancel(activity.id), 'Activity cancelled.').then((ok) => {
-                  if (ok) setCancelVisible(false);
-                });
-              }}
-              style={styles.dangerButton}
-            >
-              <Text style={styles.dangerButtonText}>Cancel activity</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => setCancelVisible(false)} style={styles.actionButton}>
-              <Text style={styles.action}>Keep activity</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-      <Modal
-        visible={deleteDraftVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDeleteDraftVisible(false)}
-      >
-        <View style={styles.overlay}>
-          <View accessibilityViewIsModal style={styles.dialog}>
-            <Text accessibilityRole="header" style={styles.section}>
-              Delete draft?
-            </Text>
-            <Text style={styles.muted}>This permanently deletes the draft.</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                void run(activityService.deleteDraft(activity.id), 'Draft deleted.').then((ok) => {
-                  if (ok) {
-                    setDeleteDraftVisible(false);
-                    router.back();
-                  }
-                });
-              }}
-              style={styles.dangerButton}
-            >
-              <Text style={styles.dangerButtonText}>Delete draft</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setDeleteDraftVisible(false)}
-              style={styles.actionButton}
-            >
-              <Text style={styles.action}>Keep draft</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+      {confirmation && (
+        <ActivityConfirmation
+          kind={confirmation}
+          busy={busy}
+          onClose={() => setConfirmation(null)}
+          onConfirm={() => void confirmAction(confirmation)}
+        />
+      )}
       <Modal visible={moreVisible} transparent animationType="fade" onRequestClose={() => setMoreVisible(false)}>
         <View style={styles.overlay}>
           <View accessibilityViewIsModal style={styles.dialog}>
@@ -773,33 +709,4 @@ const styles = StyleSheet.create({
   missing: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   overlay: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,.4)' },
   dialog: { backgroundColor: theme.surface, borderRadius: 18, padding: 20, gap: 10 },
-  dangerButton: {
-    minHeight: 44,
-    borderRadius: 12,
-    backgroundColor: theme.danger,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dangerButtonText: { color: theme.surface, fontWeight: '900' },
 });
-
-function indiaDateInput(value: string) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date(value));
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
-function indiaTimeInput(value: string) {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(value));
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${values.hour}:${values.minute}`;
-}

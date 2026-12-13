@@ -1,6 +1,7 @@
+import { useCurrentTime } from '@/lib/hooks/useCurrentTime';
 import { router } from 'expo-router';
 import { Search, X } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppState } from '@/components/AppState';
@@ -16,11 +17,7 @@ export default function SearchScreen() {
   const { activities } = useAppState();
   const [query, setQuery] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useCurrentTime();
 
   const trimmed = query.trim();
   const results = useMemo(

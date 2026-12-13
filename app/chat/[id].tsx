@@ -1,4 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { createRefreshQueue } from '@/lib/refresh';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, MoreHorizontal, Send, X, Reply } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -48,48 +49,55 @@ export default function ConversationScreen() {
   const [reactions, setReactions] = useState<MessageReaction[]>([]);
   const [reactionTarget, setReactionTarget] = useState<Message | null>(null);
 
-  // Load the conversation and subscribe to authorized activity message events.
-  // The server must enforce SELECT RLS and include activity_messages in the Realtime publication.
   useEffect(() => {
-    if (!activityId) return;
-    let active = true;
-    let loading = false;
-    const load = async () => {
-      if (loading) return;
-      loading = true;
+    let current = true;
+    void Promise.resolve().then(() => {
+      if (!current) return;
+      setMessages([]);
+      setReactions([]);
+      setHasOlder(true);
+    });
+    return () => { current = false; };
+  }, [activityId]);
+
+  const isFocused = useIsFocused();
+  useEffect(() => {
+    if (!activityId || !isFocused) return;
+    let focused = true;
+    const visible = () => focused && AppState.currentState === 'active';
+    const queue = createRefreshQueue(async () => {
+      if (!visible()) return;
       const result = await chatService.messages(activityId);
-      loading = false;
-      if (!active) return;
+      if (!visible()) return;
       if (result.ok) {
         setMessages(current => { const merged = new Map(current.map(m => [m.id, m])); result.data.forEach(m => merged.set(m.id, m)); return [...merged.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)); });
         setLoadError(null);
-        void getReactions(activityId).then(result => { if (active) setReactions(result); }).catch(() => undefined);
+        void getReactions(activityId).then(result => { if (visible()) setReactions(result); }).catch(() => undefined);
         void chatService.markRead(activityId);
       } else {
         setLoadError(result.error);
       }
-    };
-    // Reset the previous conversation after the effect has subscribed.
-    // A queued callback avoids a synchronous state update inside the effect.
-    void Promise.resolve().then(() => {
-      if (!active) return;
-      setMessages([]);
-      setHasOlder(true);
-      void load();
     });
+    const load = (changed = true) => {
+      if (visible()) void queue.request(changed).catch(() => {
+        if (visible()) setLoadError('Could not refresh messages. Please retry.');
+      });
+    };
+    load(false);
     const client = isApprovedDevelopmentSupabaseTarget() ? supabase : null;
     const channel = client?.channel(`chat-activity-${activityId}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity_messages', filter: `activity_id=eq.${activityId}` }, () => { void load(); })
-      .subscribe((status) => { if (status === 'SUBSCRIBED') void load(); });
-    const timer = setInterval(() => { if (AppState.currentState === 'active') void load(); }, POLL_MS);
+      .subscribe((status) => { if (status === 'SUBSCRIBED') load(false); });
+    const timer = setInterval(() => load(false), POLL_MS);
     const sub = AppState.addEventListener('change', state => { if (state === 'active') void load(); });
     return () => {
-      active = false;
+      focused = false;
+      queue.cancelPending();
       clearInterval(timer);
       if (client && channel) void client.removeChannel(channel);
       sub.remove();
     };
-  }, [activityId, chatService]);
+  }, [activityId, chatService, isFocused]);
 
   const loadOlder = async () => {
     if (!activityId || olderBusy || !messages.length) return;

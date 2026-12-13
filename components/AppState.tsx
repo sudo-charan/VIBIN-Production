@@ -1,3 +1,4 @@
+import { createRefreshQueue, discoveryCursor } from '@/lib/refresh';
 import { updateNotifications } from '@/lib/services/notificationSession';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState as NativeAppState } from 'react-native';
@@ -137,7 +138,7 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
   });
   const [services] = useState(() => createBackendServices((isApprovedDevelopmentSupabaseTarget() ? supabase : null) ?? unavailableClient, () => changes.notify()));
 
-  const refresh = useCallback(async () => {
+  const readSnapshot = useCallback(async () => {
     const ticket = ++ticketRef.current;
     refreshing.current = true;
     try {
@@ -152,7 +153,7 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
 
       // Preserve loaded discovery pages without mutating the service result.
       let activities = result.data.activities;
-      let nextCursor: { startsAt: string; id: string; } | null = null;
+      let nextCursor = discoveryCursor(activities);
       if (supabase && isApprovedDevelopmentSupabaseTarget()) {
         for (let index = 0; index < loadedPages.current; index += 1) {
           const pageResult = await supabase.rpc('list_discovery_page', {
@@ -188,16 +189,24 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
     }
   }, [services]);
 
+  const queue = useRef<ReturnType<typeof createRefreshQueue> | null>(null);
+  const refresh = useCallback((changed = true) => {
+    queue.current ??= createRefreshQueue(readSnapshot);
+    return queue.current.request(changed);
+  }, [readSnapshot]);
+
   useEffect(() => {
     const unsubscribe = changes.subscribe(refresh);
     const client = isApprovedDevelopmentSupabaseTarget() ? supabase : null;
-    const channel = client?.channel(`membership-inbox-${userId}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "membership_notifications", filter: `user_id=eq.${userId}` }, () => { void refresh(); }).subscribe(status => { if (status === "SUBSCRIBED") void refresh(); });
-    const first = setTimeout(() => void refresh(), 0);
-    const timer = setInterval(() => { if (NativeAppState.currentState === 'active') void refresh(); }, REFRESH_INTERVAL_MS);
+    const channel = client?.channel(`membership-inbox-${userId}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "membership_notifications", filter: `user_id=eq.${userId}` }, () => { void refresh(); }).subscribe(status => { if (status === "SUBSCRIBED") void refresh(false); });
+    const first = setTimeout(() => void refresh(false), 0);
+    const timer = setInterval(() => { if (NativeAppState.currentState === 'active') void refresh(false); }, REFRESH_INTERVAL_MS);
     const subscription = NativeAppState.addEventListener('change', (next) => {
       if (next === 'active') void refresh();
     });
     return () => {
+      queue.current?.cancelPending();
+      queue.current = null;
       unsubscribe();
       if (client && channel) void client.removeChannel(channel);
       clearTimeout(first);

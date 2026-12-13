@@ -20,7 +20,7 @@ jobs:
       - name: Verify unauthenticated access is denied
         shell: bash
         env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
           # Publishable client key is provided through Actions secrets; never commit its value.
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |

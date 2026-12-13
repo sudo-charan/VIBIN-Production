@@ -7,6 +7,11 @@ on:
     paths:
       - 'app/**'
       - 'components/**'
+      - 'constants/**'
+      - 'types/**'
+      - 'scripts/**'
+      - 'metro.config.js'
+      - '.env.production.example'
       - '__tests__/**'
       - 'lib/**'
       - 'assets/**'
@@ -26,8 +31,6 @@ concurrency:
 
 jobs:
   validate:
-    permissions:
-      contents: write  # commit regenerated dependency lockfile only
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -41,8 +44,6 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - name: Regenerate lockfile for Expo-compatible dependencies
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install reproducible dependencies
         run: npm ci --no-audit --no-fund
       - name: Syntax, imports and code checks
@@ -54,95 +55,33 @@ jobs:
           npm test -- --ci
       - name: Check Expo dependencies
         run: npx expo install --check
-      - name: Commit verified dependency lockfile
-        run: |
-          if git diff --quiet -- package-lock.json; then
-            echo "Dependency lockfile already matches the source"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          git commit -m "chore: synchronize Expo-compatible npm lockfile"
-          # Other commits can arrive while npm runs; incorporate them without force-pushing.
-          git fetch origin main
-          git rebase origin/main
-          git push origin HEAD:main
 
   build-apk:
     needs: validate
-    permissions:
-      contents: write  # save EAS app linkage to this repository
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: main  # include lockfile committed by the validation job
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Link Expo EAS project if needed
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          CI: '1'
+      - name: Verify fixed Expo project and preview backend
         run: |
-          set -euo pipefail
-          test -n "$EXPO_TOKEN" || { echo "::error::Configure EXPO_TOKEN as a GitHub Actions secret"; exit 1; }
-          # An Android package identifier is required for a non-interactive EAS build.
-          # This is reserved for preview builds; review the identifier before Play Store distribution.
           node - <<'NODE'
-          const fs=require('fs');
-          const raw=JSON.parse(fs.readFileSync('app.json','utf8'));
-          if(!raw.expo?.android) throw Error('Missing Expo android configuration');
-          if(!raw.expo.android.package){
-            raw.expo.android.package='com.sudocharan.vibin';
-            fs.writeFileSync('app.json',JSON.stringify(raw,null,2)+'\n');
-          }
+          const assert = require('node:assert/strict');
+          const app = require('./app.json').expo;
+          const preview = require('./eas.json').build?.preview;
+          const env = preview?.env || {};
+          assert.equal(app?.extra?.eas?.projectId, '0ca29e1f-9b87-4ba3-9705-01a4f8a7f313');
+          assert.equal(app?.android?.package, 'com.sudocharan.vibin');
+          assert.equal(preview?.android?.buildType, 'apk');
+          assert.equal(env.EXPO_PUBLIC_SUPABASE_URL, 'https://neuicyvxcsntpiazbjlr.supabase.co');
+          assert.equal(env.EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF, 'neuicyvxcsntpiazbjlr');
+          assert.equal(env.EXPO_PUBLIC_VIBIN_BACKEND_ENV, 'production');
+          assert.match(env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '', /^sb_publishable_/);
           NODE
-          if ! node -e "process.exit(require('./app.json').expo?.extra?.eas?.projectId ? 0 : 1)"; then
-            # Expo documents non-interactive initialization with a CI token.
-            npx --yes eas-cli@latest init --force --non-interactive
-          fi
-          node - <<'NODE'
-          const app=require('./app.json').expo;
-          if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(app?.extra?.eas?.projectId??'')){
-            throw Error('EAS project ID was not established');
-          }
-          if(!app.android?.package)throw Error('Android package ID is missing');
-          NODE
-          # Expo cloud builders need public app configuration in eas.json;
-          # environment variables set only on this GitHub runner are not enough.
-          # The example file must contain public publishable configuration only.
-          node - <<'NODE'
-          const fs=require('fs');
-          const entries=Object.fromEntries(
-            fs.readFileSync('.env.production.example','utf8').split(/\r?\n/)
-              .filter(line => /^EXPO_PUBLIC_[A-Z0-9_]+=/.test(line))
-              .map(line => { const ix=line.indexOf('=');return [line.slice(0,ix),line.slice(ix+1).trim()]; })
-          );
-          const required=['EXPO_PUBLIC_SUPABASE_URL','EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY','EXPO_PUBLIC_VIBIN_BACKEND_ENV','EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF'];
-          for(const name of required)if(!entries[name])throw Error('Missing public build variable: '+name);
-          const url=new URL(entries.EXPO_PUBLIC_SUPABASE_URL);
-          if(url.protocol!=='https:'||url.hostname!=='neuicyvxcsntpiazbjlr.supabase.co'
-             ||entries.EXPO_PUBLIC_VIBIN_APPROVED_PROJECT_REF!=='neuicyvxcsntpiazbjlr'
-             ||entries.EXPO_PUBLIC_VIBIN_BACKEND_ENV!=='production')
-            throw Error('Unexpected Supabase target: aborting build');
-          const eas=JSON.parse(fs.readFileSync('eas.json','utf8'));
-          if(eas.build?.preview?.android?.buildType!=='apk')throw Error('Preview profile must build APK');
-          eas.build.preview.env=Object.fromEntries(required.map(name=>[name,entries[name]]));
-          fs.writeFileSync('eas.json',JSON.stringify(eas,null,2)+'\n');
-          NODE
-          # Save non-secret EAS app linkage and preview environment config.
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet -- app.json eas.json; then
-            git add app.json eas.json
-            git commit -m "chore: link VIBIN EAS and persist public preview build configuration"
-            git push origin HEAD:main
-          fi
       - name: Build APK through Expo EAS
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

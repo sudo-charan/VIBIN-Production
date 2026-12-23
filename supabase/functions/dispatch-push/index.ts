@@ -40,10 +40,14 @@ Deno.serve(async (request) => {
 
   if (queueError) return json({ error: 'Queue unavailable' }, 503);
 
+  const deadline = Date.now() + 45_000;
   let accepted = 0;
   let skipped = 0;
   let retried = 0;
   for (const job of jobs ?? []) {
+    // Leave enough time for the current provider request and queue update.
+    // Unprocessed jobs remain queued for the next scheduled invocation.
+    if (Date.now() + 25_000 >= deadline) break;
     const finish = async () => {
       const { error } = await admin.from('push_delivery_queue')
         .update({ delivered_at: new Date().toISOString(), last_error: null }).eq('id', job.id);
@@ -51,11 +55,12 @@ Deno.serve(async (request) => {
     };
     const retry = async () => {
       const attempts = job.attempts + 1;
-      await admin.from('push_delivery_queue').update({
+      const { error } = await admin.from('push_delivery_queue').update({
         attempts,
         next_attempt_at: new Date(Date.now() + Math.min(60, 2 ** attempts) * 60_000).toISOString(),
         last_error: 'Push dispatch attempt failed; inspect server logs',
       }).eq('id', job.id);
+      if (error) throw error;
       retried += 1;
     };
 
@@ -122,10 +127,13 @@ Deno.serve(async (request) => {
       await finish();
       accepted++;
     } catch {
-      await retry();
+      try { await retry(); } catch {
+        return json({ error: 'Queue retry could not be recorded', accepted, skipped, retried }, 503);
+      }
     }
   }
 
   // accepted is provider ticket acknowledgement, NOT confirmed device delivery.
   return json({ accepted, skipped, retried });
 });
+

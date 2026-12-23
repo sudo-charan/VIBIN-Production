@@ -60,7 +60,6 @@ type AppState = Snapshot & {
   approvedMembersFor: (activityId: string) => ActivityMembership[];
   chatFor: (activityId: string) => Chat | undefined;
   clearFeedback: () => void;
-  replaceProfile: (profile: LocalProfile) => void;
 };
 
 const AppStateContext = createContext<AppState | null>(null);
@@ -89,41 +88,52 @@ function initialProfile(userId: string): LocalProfile {
 export function AppStateProvider({ children, userId }: { children: React.ReactNode; userId: string; }) {
   const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot);
   const [profile, setProfile] = useState<LocalProfile>(() => initialProfile(userId));
+  const profileRevision = useRef(0);
   // Supabase is the source of truth across devices; local storage is just a startup cache.
   useEffect(() => {
     if (!supabase || !isApprovedDevelopmentSupabaseTarget()) return;
     let cancelled = false;
     const client = supabase;
+    let running = false;
     const hydrate = async () => {
-      const [basic, preferences] = await Promise.all([
-        client.from('profiles').select('id,username,display_name,bio,city,avatar_path').eq('id', userId).maybeSingle(),
-        client.from('profile_preferences').select('occupation,languages,interests').eq('user_id', userId).maybeSingle(),
-      ]);
-      if (cancelled || basic.error || preferences.error || !basic.data) return;
-      const data = basic.data;
-      const ownAvatar = data.avatar_path ? await getPrivateAvatarUrl(data.avatar_path, client).catch(() => null) : null;
-      if (cancelled) return;
-      const extra = preferences.data;
-      setProfile(previous => {
-        const next: LocalProfile = {
-          ...previous,
-          username: data.username ?? previous.username,
-          displayName: data.display_name ?? previous.displayName,
-          bio: data.bio ?? '',
-          city: data.city ?? '',
-          occupation: extra?.occupation ?? '',
-          languages: Array.isArray(extra?.languages) ? extra.languages : [],
-          interests: Array.isArray(extra?.interests) ? extra.interests : [],
-          avatarUri: ownAvatar,
-          updatedAt: new Date().toISOString(),
-        };
-        localProfileService.save(next);
-        return next;
-      });
+      if (running) return;
+      running = true;
+      const revision = profileRevision.current;
+      try {
+        const [basic, preferences] = await Promise.all([
+          client.from('profiles').select('id,username,display_name,bio,city,avatar_path').eq('id', userId).maybeSingle(),
+          client.from('profile_preferences').select('occupation,languages,interests').eq('user_id', userId).maybeSingle(),
+        ]);
+        if (cancelled || revision !== profileRevision.current || basic.error || !basic.data) return;
+        const data = basic.data;
+        const ownAvatar = data.avatar_path ? await getPrivateAvatarUrl(data.avatar_path, client).catch(() => null) : null;
+        if (cancelled || revision !== profileRevision.current) return;
+        const extra = preferences.data;
+        setProfile(previous => {
+          const next: LocalProfile = {
+            ...previous,
+            username: data.username ?? previous.username,
+            displayName: data.display_name ?? previous.displayName,
+            bio: data.bio ?? '',
+            city: data.city ?? '',
+            occupation: preferences.error ? previous.occupation : extra?.occupation ?? '',
+            languages: preferences.error ? previous.languages : Array.isArray(extra?.languages) ? extra.languages : [],
+            interests: preferences.error ? previous.interests : Array.isArray(extra?.interests) ? extra.interests : [],
+            avatarUri: ownAvatar,
+            updatedAt: new Date().toISOString(),
+          };
+          localProfileService.save(next);
+          return next;
+        });
+      } finally { running = false; }
     };
     // A local storage or profile request failure must not crash the signed-in UI.
-    void hydrate().catch(() => { /* The activity feed remains usable without optional profile hydration. */ });
-    return () => { cancelled = true; };
+    const refreshProfile = () => { void hydrate().catch(() => { /* The feed remains usable without optional profile hydration. */ }); };
+    refreshProfile();
+    const sub = NativeAppState.addEventListener('change', state => { if (state === 'active') refreshProfile(); });
+    // Signed avatar links expire after an hour, so refresh them before expiry.
+    const timer = setInterval(() => { if (NativeAppState.currentState === 'active') refreshProfile(); }, 45 * 60_000);
+    return () => { cancelled = true; sub.remove(); clearInterval(timer); };
   }, [userId]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -298,12 +308,11 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
 
   const clearFeedback = useCallback(() => setFeedback(null), []);
 
-  const replaceProfile = useCallback((next: LocalProfile) => setProfile(next), []);
-
   const profileService = useMemo<ProfileService>(
     () => ({
       get: () => profile,
       async update(patch) {
+        profileRevision.current += 1;
         const updated: LocalProfile = {
           ...profile,
           ...patch,
@@ -340,6 +349,7 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
           }
         }
 
+        profileRevision.current += 1;
         localProfileService.save(updated);
         setProfile(updated);
         return { ok: true, data: updated };
@@ -375,7 +385,6 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
       approvedMembersFor,
       chatFor,
       clearFeedback,
-      replaceProfile,
     }),
     [
       activities,
@@ -400,7 +409,6 @@ export function AppStateProvider({ children, userId }: { children: React.ReactNo
       approvedMembersFor,
       chatFor,
       clearFeedback,
-      replaceProfile,
     ],
   );
 
@@ -412,3 +420,4 @@ export function useAppState() {
   if (!context) throw new Error('useAppState must be used within AppStateProvider');
   return context;
 }
+

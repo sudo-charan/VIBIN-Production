@@ -32,10 +32,10 @@ export default function RootLayout() {
 }
 
 function AuthenticatedState() {
-  const { session, eligible, loading } = useAuthState();
+  const { session, eligible, loading, error } = useAuthState();
   const [splashVisible, setSplashVisible] = useState(true);
   useEffect(() => {
-    if (Platform.OS === 'web') return;
+    if (Platform.OS === 'web' || loading || !session || !eligible || error) return;
     const sub = Notifications.addNotificationResponseReceivedListener(response => {
       const id = response.notification.request.content.data?.activityId;
       if (typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)) {
@@ -43,14 +43,14 @@ function AuthenticatedState() {
       }
     });
     return () => sub.remove();
-  }, []);
+  }, [session, eligible, loading, error]);
   const hideNativeSplash = useCallback(() => {
     void SplashScreen.hideAsync().catch(() => undefined);
   }, []);
   const finishSplash = useCallback(() => setSplashVisible(false), []);
 
-  const content = session ? (
-    <AppStateProvider key={`${session.user.id}:${eligible ? 'ready' : 'pending'}`} userId={session.user.id}>
+  const content = session && eligible && !error ? (
+    <AppStateProvider key={session.user.id} userId={session.user.id}>
       <RootStack />
     </AppStateProvider>
   ) : (
@@ -88,6 +88,7 @@ function RootStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="activity/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="search" options={{ headerShown: false }} />
+        <Stack.Screen name="explore-map" options={{ headerShown: false }} />
         <Stack.Screen name="saved-activities" options={{ headerShown: false }} />
         <Stack.Screen name="activity-calendar" options={{ headerShown: false }} />
         <Stack.Screen name="activity-social" options={{ headerShown: false }} />
@@ -109,3 +110,4 @@ function RootStack() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.background },
 });
+

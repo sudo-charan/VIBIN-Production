@@ -1,7 +1,8 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 const PROFILE_PHOTO_DIMENSION = 512;
-const MAX_BASE64_PHOTO_LENGTH = 1_500_000;
+const MAX_UPLOAD_BYTES = 1_000_000;
+const MAX_BASE64_PHOTO_LENGTH = Math.ceil(MAX_UPLOAD_BYTES / 3) * 4;
 
 /** Stores a compact photo as a durable local data URI rather than a temporary picker URI. */
 export async function persistProfilePhoto(uri: string) {
@@ -21,13 +22,14 @@ export async function persistProfilePhoto(uri: string) {
     throw new Error('This photo is too large to store on this device. Choose a smaller image.');
   }
 
-  return `data:image/jpeg;base64,${result.base64}`;
+  const dataUri = `data:image/jpeg;base64,${result.base64}`;
+  // Apply the same JPEG and byte limit before accepting the picker result.
+  decodeJpegDataUri(dataUri);
+  return dataUri;
 }
 
 /** Avatars are private to their owner until VIBIN's profile visibility policy is approved. */
 const AVATAR_BUCKET = 'vibin-avatars';
-const MAX_UPLOAD_BYTES = 1_000_000;
-
 export function decodeJpegDataUri(value: string): Uint8Array {
   const prefix = 'data:image/jpeg;base64,';
   if (!value.startsWith(prefix)) throw new Error('Only processed JPEG profile photos may be uploaded.');
@@ -74,8 +76,8 @@ export async function uploadPrivateAvatar(
     cacheControl: '60',
   });
   if (uploaded.error) throw new Error('Could not upload profile photo securely.');
-  const linked = await client.from('profiles').update({ avatar_path: path }).eq('id', userId);
-  if (linked.error) throw new Error('Photo was uploaded but could not be linked to your account.');
+  const linked = await client.from('profiles').update({ avatar_path: path }).eq('id', userId).select('id').maybeSingle();
+  if (linked.error || linked.data?.id !== userId) throw new Error('Photo was uploaded but could not be linked to your account.');
   return getPrivateAvatarUrl(path, client);
 }
 
@@ -92,8 +94,9 @@ export async function removePrivateAvatar(
   userId: string,
   client: import('@supabase/supabase-js').SupabaseClient,
 ): Promise<void> {
-  const updated = await client.from('profiles').update({ avatar_path: null }).eq('id', userId);
-  if (updated.error) throw new Error('Could not remove your profile photo.');
+  const updated = await client.from('profiles').update({ avatar_path: null }).eq('id', userId).select('id').maybeSingle();
+  if (updated.error || updated.data?.id !== userId) throw new Error('Could not remove your profile photo.');
   const removed = await client.storage.from(AVATAR_BUCKET).remove([`${userId}/avatar.jpg`]);
   if (removed.error) throw new Error('Photo was unlinked, but storage cleanup needs to be retried.');
 }
+

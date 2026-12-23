@@ -8,6 +8,9 @@ import { setNotificationOwner, endNotifications } from '@/lib/services/notificat
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { BackendProfilePatch } from '@/lib/services/profileBackendService';
 import type { LocalProfile } from '@/types/profile';
+import { withReadDeadline } from '@/lib/services/readDeadline';
+import { finishOnboarding } from '@/lib/services/onboardingCompletion';
+import { uploadPrivateAvatar } from '@/lib/services/profilePhotoService';
 
 type AuthState = {
   configured: boolean;
@@ -33,20 +36,25 @@ export function AuthStateProvider({ children }: { children: React.ReactNode; }) 
   const [eligible, setEligible] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const activeUserId = useRef<string | null>(null);
+  const eligibilityGeneration = useRef(0);
+  const onboardingUser = useRef<string | null>(null);
 
   const refreshEligibility = useCallback(async () => {
     const userId = activeUserId.current;
+    if (userId && onboardingUser.current === userId) return false;
+    const generation = ++eligibilityGeneration.current;
+    const isCurrent = () => activeUserId.current === userId && eligibilityGeneration.current === generation;
     try {
       let nextEligible = false;
       let statusError: string | null = null;
       if (userId && authService.configured) {
-        nextEligible = await authService.isEligibleActiveUser();
+        nextEligible = await withReadDeadline(authService.isEligibleActiveUser());
         if (nextEligible) {
-          const backendProfile = await authService.getOwnProfile(userId);
+          const backendProfile = await withReadDeadline(authService.getOwnProfile(userId));
           if (!backendProfile) throw new Error('Your active account profile could not be found. Contact support.');
           const cachedProfile = localProfileService.get(userId);
-          const preferences = supabase && isApprovedDevelopmentSupabaseTarget() ? await supabase.from('profile_preferences').select('occupation,languages,interests').eq('user_id', userId).maybeSingle() : null;
-          if (activeUserId.current !== userId) return false;
+          const preferences = supabase && isApprovedDevelopmentSupabaseTarget() ? await withReadDeadline(supabase.from('profile_preferences').select('occupation,languages,interests').eq('user_id', userId).maybeSingle()).catch(() => null) : null;
+          if (!isCurrent()) return false;
           localProfileService.save({
             id: userId,
             username: backendProfile.username,
@@ -61,11 +69,14 @@ export function AuthStateProvider({ children }: { children: React.ReactNode; }) 
             updatedAt: new Date().toISOString(),
           });
         } else if (supabase && isApprovedDevelopmentSupabaseTarget()) {
-          const account = await supabase.rpc('get_my_account_status');
-          if (!account.error && account.data === 'deletion_pending') {
+          const account = await withReadDeadline(supabase.rpc('get_my_account_status'));
+          if (account.error || typeof account.data !== 'string') throw new Error('Could not verify your account status. Try again.');
+          if (account.data === 'deletion_pending') {
             statusError = 'Your account deletion request is pending. You cannot access VIBIN while cleanup is under review.';
-          } else if (!account.error && account.data === 'suspended') {
+          } else if (account.data === 'suspended') {
             statusError = 'Your account is suspended. Contact support for further information.';
+          } else if (account.data !== 'onboarding') {
+            statusError = 'Could not verify your account status. Try again.';
           }
         }
       } else if (userId) {
@@ -73,12 +84,12 @@ export function AuthStateProvider({ children }: { children: React.ReactNode; }) 
       }
       // A session change may happen while the network request is in flight.
       // Never let an old account's eligibility or errors overwrite the new session.
-      if (activeUserId.current !== userId) return false;
+      if (!isCurrent()) return false;
       setError(statusError);
       setEligible(nextEligible);
       return nextEligible;
     } catch (reason) {
-      if (activeUserId.current !== userId) return false;
+      if (!isCurrent()) return false;
       setError(reason instanceof Error ? reason.message : 'Could not verify your account.');
       setEligible(false);
       return false;
@@ -91,6 +102,8 @@ export function AuthStateProvider({ children }: { children: React.ReactNode; }) 
       const nextUserId = nextSession?.user.id ?? null;
       const userChanged = activeUserId.current !== nextUserId;
       if (userChanged) {
+        eligibilityGeneration.current += 1;
+        onboardingUser.current = null;
         if (activeUserId.current) resetDiagnostics();
         setNotificationOwner(nextUserId);
       }
@@ -110,7 +123,7 @@ export function AuthStateProvider({ children }: { children: React.ReactNode; }) 
         setTimeout(() => {
           if (!alive) return;
           void refreshEligibility().finally(() => {
-            if (alive && userChanged && activeUserId.current === nextUserId) setLoading(false);
+            if (alive && activeUserId.current === nextUserId) setLoading(false);
           });
         }, 0);
       }
@@ -158,34 +171,34 @@ export function AuthStateProvider({ children }: { children: React.ReactNode; }) 
   }, []);
 
   const completeOnboarding = useCallback(async (profile: LocalProfile, dateOfBirth: string) => {
+    const userId = profile.id;
+    if (activeUserId.current !== userId || onboardingUser.current) throw new Error('Your sign-in session is unavailable or setup is already in progress.');
+    onboardingUser.current = userId;
+    eligibilityGeneration.current += 1;
     try {
-      let savedProfile = profile;
-      if (authService.configured) {
-        const result = await authService.completeOnboarding({
-          dateOfBirth,
-          username: profile.username,
-          displayName: profile.displayName,
-        });
-        const backendProfile = await authService.updateOwnProfile(profile.id, {
-          bio: profile.bio,
-          city: profile.city,
-        });
-        savedProfile = {
-          ...profile,
-          username: result.username,
-          displayName: result.display_name,
-          bio: backendProfile.bio ?? '',
-          city: backendProfile.city ?? '',
-        };
-      }
+      if (!supabase || !authService.configured) throw new Error('VIBIN is not connected to its server.');
+      const client = supabase;
+      const savedProfile = await finishOnboarding(profile, dateOfBirth, {
+        activate: authService.completeOnboarding,
+        isCurrentUser: () => activeUserId.current === userId && onboardingUser.current === userId,
+        async saveDetails(next) {
+          const { error } = await client.rpc('save_profile_and_preferences', {
+            p_username: next.username, p_display_name: next.displayName,
+            p_bio: next.bio, p_city: next.city, p_occupation: next.occupation ?? '',
+            p_languages: next.languages ?? [], p_interests: next.interests,
+          });
+          if (error) throw new Error('Could not save your profile details. Try again.');
+        },
+        uploadAvatar: (id, uri) => uploadPrivateAvatar(id, uri, client),
+      });
       const saved = localProfileService.save(savedProfile);
-      activeUserId.current = savedProfile.id;
       setError(null);
       setEligible(true);
       return saved;
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not complete onboarding.');
-      throw reason;
+    } finally {
+      // Keep validation/save errors on the onboarding form instead of replacing it
+      // with the account-status screen, where all entered fields would be lost.
+      if (onboardingUser.current === userId) onboardingUser.current = null;
     }
   }, []);
 
@@ -236,3 +249,4 @@ export function useAuthState() {
   if (!context) throw new Error('useAuthState must be used within AuthStateProvider');
   return context;
 }
+

@@ -31,11 +31,18 @@ const POLL_MS = 60_000;
 
 export default function ConversationScreen() {
   const { id } = useLocalSearchParams<{ id: string; }>();
+  // A dynamic route can be reused by Expo Router. Keep pending sends, drafts, and
+  // older-message requests isolated to a single conversation instance.
+  return <Conversation key={id} id={id} />;
+}
+
+function Conversation({ id }: { id: string }) {
   const { chats, chatService, approvedMembersFor, refresh } = useAppState();
   const chat = chats.find((item) => item.id === id);
   const activityId = chat?.activityId;
   const listRef = useRef<FlatList<Message>>(null);
   const sending = useRef(false);
+  const [sendBusy, setSendBusy] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [olderBusy, setOlderBusy] = useState(false);
   const [hasOlder, setHasOlder] = useState(true);
@@ -123,6 +130,7 @@ export default function ConversationScreen() {
     const outgoing = replyTo ? `↪ ${replyTo.senderName.slice(0, 30)}: ${replyTo.text.slice(0, 60)}\n${content}` : content;
     if (outgoing.length > limits.chatMessage) { setSendError('Message is too long after adding the reply. Shorten your text.'); return; }
     sending.current = true;
+    setSendBusy(true);
     setSendError(null);
     const messageId = newId();
     const optimistic: Message = {
@@ -134,20 +142,20 @@ export default function ConversationScreen() {
       pending: true,
     };
     setPending((current) => [...current, optimistic]);
-    setText('');
     try {
       const result = await chatService.send(chat.id, outgoing, messageId);
       setPending((current) => current.filter((item) => item.id !== messageId));
       if (result.ok) {
+        setText('');
         setReplyTo(null);
         setMessages((current) => (current.some((m) => m.id === result.data.id) ? current : [...current, result.data]));
         void refresh();
       } else {
         setSendError(result.error);
-        setText(content);
       }
     } finally {
       sending.current = false;
+      setSendBusy(false);
     }
   };
   const sendReaction = async (item: Message, emoji: string) => {
@@ -266,6 +274,7 @@ export default function ConversationScreen() {
               accessibilityLabel="Write a message"
               value={text}
               onChangeText={setText}
+              editable={!sendBusy}
               onSubmitEditing={() => void send()}
               returnKeyType="send"
               placeholder="Write a message…"
@@ -276,9 +285,9 @@ export default function ConversationScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Send message"
-              disabled={!text.trim()}
+              disabled={sendBusy || !text.trim()}
               onPress={() => void send()}
-              style={[styles.send, !text.trim() && styles.disabled]}
+              style={[styles.send, (sendBusy || !text.trim()) && styles.disabled]}
             >
               <Send size={19} color={theme.primaryDark} />
             </Pressable>
@@ -440,3 +449,4 @@ const styles = StyleSheet.create({
   dialogTitle: { color: theme.text, fontSize: 20, fontWeight: '900', marginBottom: 8 },
   menuAction: { minHeight: 44, justifyContent: 'center' },
 });
+

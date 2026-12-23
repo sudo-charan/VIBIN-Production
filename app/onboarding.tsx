@@ -14,7 +14,6 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthState } from '@/components/AuthState';
-import { useAppState } from '@/components/AppState';
 import { countGraphemes, firstCharacter, normalizeUserText } from '@/constants/text';
 import { limits } from '@/constants/limits';
 import { theme } from '@/constants/theme';
@@ -26,7 +25,6 @@ import { persistProfilePhoto } from '@/lib/services/profilePhotoService';
 
 export default function OnboardingScreen() {
   const { session, completeOnboarding, signOut, error: authError } = useAuthState();
-  const { replaceProfile } = useAppState();
   const [step, setStep] = useState(1);
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [username, setUsername] = useState('');
@@ -126,11 +124,10 @@ export default function OnboardingScreen() {
         updatedAt: new Date().toISOString(),
       };
       const saved = await completeOnboarding(profile, dateOfBirth.trim());
-      replaceProfile(profile);
       setDateOfBirth('');
       if (!saved)
         setMessage(
-          'Your profile is active for this session, but local storage is unavailable. It may need to be entered again after restarting.',
+          'Your profile was saved on the server, but the device cache is unavailable.',
         );
     } catch (caught) {
       setMessage(caught instanceof Error ? caught.message : 'Could not complete your profile setup. Try again.');
@@ -357,3 +354,4 @@ const styles = StyleSheet.create({
   signOutText: { color: theme.secondaryText, fontWeight: '800' },
   error: { color: theme.danger, marginTop: 14, lineHeight: 20 },
 });
+

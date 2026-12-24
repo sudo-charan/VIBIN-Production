@@ -60,7 +60,7 @@ export default function ForgotPasswordScreen() {
       />
       {sent ? (
         <Text accessibilityRole="alert" style={styles.success}>
-          If an account uses this email, reset instructions are on their way. Check your inbox and spam folder.
+          If an account uses this email, reset instructions are on their way. Open the reset link on this device, or enter a reset code if the email contains one. Check your inbox and spam folder.
         </Text>
       ) : null}
       <View style={styles.submit}>
@@ -82,3 +82,4 @@ const styles = StyleSheet.create({
   back: { minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
   link: { color: theme.primaryDark, fontWeight: '800' },
 });
+

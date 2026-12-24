@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { createRecoveryAuth, supabase } from '@/lib/supabase';
 import { validateNewPassword } from '@/lib/authValidation';
 
-const callback = 'vibin://google-callback';
+import { googleCallback as callback } from '@/lib/authCallback';
 const origin = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim().replace(/\/$/, '');
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
 const failed = 'Google sign-in could not be completed. Please try again.';
@@ -111,3 +111,4 @@ export async function setGooglePassword(userId: string, password: string, confir
     pending = false;
   }
 }
+

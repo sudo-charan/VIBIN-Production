@@ -103,6 +103,7 @@ function RootStack() {
         <Stack.Screen name="profile/edit" options={{ title: 'Edit profile' }} />
         <Stack.Screen name="profile/interests" options={{ title: 'Interests' }} />
       </Stack.Protected>
+      <Stack.Screen name="password-recovery" options={{ headerShown: false }} />
     </Stack>
   );
 }

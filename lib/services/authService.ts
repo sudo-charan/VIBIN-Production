@@ -1,4 +1,6 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
+import { requestNativePasswordReset } from '@/lib/services/nativePasswordRecovery';
 import { normalizeEmail } from '@/lib/authValidation';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { isApprovedDevelopmentSupabaseTarget } from '@/lib/supabaseEnvironment';
@@ -71,6 +73,7 @@ export const authService: AuthService = {
   },
 
   async sendPasswordReset(email) {
+    if (Platform.OS !== 'web') return requestNativePasswordReset(email);
     const { error } = await requireClient().auth.resetPasswordForEmail(normalizeEmail(email));
     if (error) throw error;
   },
@@ -80,3 +83,4 @@ export const authService: AuthService = {
     if (error) throw error;
   },
 };
+

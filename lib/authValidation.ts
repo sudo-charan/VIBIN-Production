@@ -92,9 +92,18 @@ export function formatAuthError(error: unknown): string {
   if (errorCode === 'weak_password' || text.includes('password should'))
     return 'That password is not strong enough. Try a longer one with letters and numbers.';
   if (errorCode === 'signup_disabled') return 'New sign-ups are paused right now. Please try again later.';
+  if (errorCode === 'email_address_not_authorized')
+    return 'VIBIN’s email service is restricted to approved test addresses. Contact the app administrator.';
+  if (errorCode === 'email_provider_disabled')
+    return 'Email sign-in is not available right now. Contact the app administrator.';
+  if (errorCode === 'over_email_send_rate_limit')
+    return 'Too many confirmation or reset emails were requested. Wait before requesting another.';
+  if (errorCode === 'email_address_invalid')
+    return 'Enter a valid email address.';
   if (errorCode.startsWith('over_') || text.includes('rate limit') || text.includes('too many'))
     return 'Too many attempts. Wait a minute and try again.';
   if (text.includes('fetch') || text.includes('network'))
     return 'Could not reach VIBIN. Check your connection and try again.';
   return 'Something went wrong. Please try again.';
 }
+

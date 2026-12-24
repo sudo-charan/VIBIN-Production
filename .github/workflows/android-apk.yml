@@ -134,13 +134,13 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=VIBIN Test'
           mv "$RUNNER_TEMP/test.jks" android/app/debug.keystore
       - name: Compile workflow changes without backend credentials
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
         working-directory: android
         run: |
           ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --console=plain
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/VIBIN-test.apk"
       - name: Compile standalone test APK with public client configuration
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: (github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         env:
           EXPO_PUBLIC_SUPABASE_URL: https://neuicyvxcsntpiazbjlr.supabase.co
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
@@ -155,6 +155,15 @@ jobs:
           cd android
           ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --console=plain
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/VIBIN-test.apk"
+          # Verify the bundled client configuration, without printing its values.
+          python3 - <<'PYCONFIG'
+          import os, zipfile
+          with zipfile.ZipFile(os.path.join(os.environ['RUNNER_TEMP'], 'VIBIN-test.apk')) as apk:
+              bundle = apk.read('assets/index.android.bundle')
+          for var in ('EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'):
+              assert os.environ[var].encode() in bundle, f'{var} missing from JS bundle'
+          print('Verified backend client configuration inside APK')
+          PYCONFIG
       - name: Verify APK signature, package and contents
         run: |
           set -euo pipefail
@@ -174,7 +183,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: success()
         with:
-          name: ${{ github.event_name == 'pull_request' && 'VIBIN-offline-PR-test-APK' || 'VIBIN-test-APK' }}
+          name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'VIBIN-offline-PR-test-APK' || 'VIBIN-backend-test-APK' }}
           path: ${{ runner.temp }}/VIBIN-test.apk
           retention-days: 14
           if-no-files-found: error

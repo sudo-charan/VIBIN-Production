@@ -39,7 +39,12 @@ describe('formatAuthError', () => {
     expect(formatAuthError({ code: 'invalid_credentials' })).toBe('Email or password is incorrect.');
     expect(formatAuthError({ message: 'Email not confirmed' })).toMatch(/Confirm your email/);
     expect(formatAuthError({ code: 'over_request_rate_limit' })).toMatch(/Too many/);
+    expect(formatAuthError({ code: 'email_address_not_authorized' })).toMatch(/restricted to approved test addresses/);
+    expect(formatAuthError({ code: 'email_provider_disabled' })).toMatch(/not available/);
+    expect(formatAuthError({ code: 'over_email_send_rate_limit' })).toMatch(/confirmation or reset emails/);
+    expect(formatAuthError({ code: 'email_address_invalid' })).toMatch(/valid email address/);
     expect(formatAuthError(new Error('boom: secret detail'))).toBe('Something went wrong. Please try again.');
     expect(formatAuthError(null)).toBe('Something went wrong. Please try again.');
   });
 });
+

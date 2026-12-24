@@ -33,11 +33,22 @@ after the lease expires. No scheduled or bulk deletion job is introduced.
   credential checks.
 - A disposable database replay of migrations and synthetic transaction-rollback
   authorization and deletion tests.
-- Offline PR Android build verifies native compilation; a backend-configured APK
-  and physical-device checks are distinct release gates.
+- Trusted same-repository PRs build a standalone test APK using the repository's
+  publishable client key and the exact approved backend. Fork PRs stay offline.
+  The workflow verifies the packaged JavaScript contains the expected public client
+  configuration without printing it, then checks the APK signature and container.
+- Live anonymous-boundary smoke checks run against the deployed backend for trusted PRs
+  (no real account is accessed or processed). Native device testing remains a separate
+  release gate. The test APK uses a disposable signing key and must not replace the
+  production app. Uninstall the previous test build before installing another.
+- Supabase hosted default email sending is restricted to project-team addresses;
+  public signup and password reset require an authorized SMTP sender or other
+  supported authentication configuration. Keep email verification enabled. Google OAuth
+  requires the project owner's Google client credentials configured in Supabase.
+  Never commit provider credentials. No paid service is required for this test lane.
 - Verify the matching Supabase migration and Edge Functions before merging.
 - Existing production dependency audit found three moderate and two high
   remaining advisories from the SVG dependency chain without a compatible npm
   fix. Do not force a breaking SDK downgrade.
 
-Never send real credentials, user records or device tokens to public CI.
+Never send private credentials, user records or device tokens to public CI.

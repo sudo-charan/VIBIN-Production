@@ -1,4 +1,5 @@
 import { createRefreshQueue } from '@/lib/refresh';
+import { backendErrorMessage } from '@/lib/services/backendErrors';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, MoreHorizontal, Send, X, Reply } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
@@ -48,6 +49,7 @@ function Conversation({ id }: { id: string }) {
   const [hasOlder, setHasOlder] = useState(true);
   const [pending, setPending] = useState<Message[]>([]);
   const retryLoad = useRef<(() => void) | null>(null);
+  const accessAllowed = useRef(true);
   const [olderError, setOlderError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -81,11 +83,22 @@ function Conversation({ id }: { id: string }) {
       const result = await chatService.messages(activityId);
       if (!visible()) return;
       if (result.ok) {
+        accessAllowed.current = true;
         setMessages(current => { const merged = new Map(current.map(m => [m.id, m])); result.data.forEach(m => merged.set(m.id, m)); return [...merged.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)); });
         setLoadError(null);
-        void getReactions(activityId).then(result => { if (visible()) setReactions(result); }).catch(() => undefined);
+        void getReactions(activityId).then(result => { if (visible() && accessAllowed.current) setReactions(result); }).catch(() => undefined);
         void chatService.markRead(activityId);
       } else {
+        // Clear cached messages when the server revokes access, not merely on
+        // temporary network failures. Never keep rendering private chat history.
+        if (['NOT_FOUND','NOT_ELIGIBLE'].some(code => result.error === backendErrorMessage({ code: 'P0001', message: code })) ||
+            result.error === backendErrorMessage({ code: '401' })) {
+          accessAllowed.current = false;
+          setMessages([]);
+          setPending([]);
+          setReactions([]);
+          setReplyTo(null);
+        }
         setLoadError(result.error);
       }
     });
@@ -118,15 +131,15 @@ function Conversation({ id }: { id: string }) {
     setOlderError(null);
     try {
       const result = await chatService.messages(activityId, messages[0]);
-      if (result.ok) {
+      if (result.ok && accessAllowed.current) {
         setHasOlder(result.data.length === 50);
         setMessages(current => [...result.data.filter(m => !current.some(c => c.id === m.id)), ...current]);
-      } else setOlderError(result.error);
+      } else if (!result.ok) setOlderError(result.error);
     } finally { setOlderBusy(false); }
   };
   const send = async () => {
     const content = text.trim();
-    if (!content || !chat || chat.status !== 'open' || sending.current) return;
+    if (!content || !chat || chat.status !== 'open' || sending.current || !accessAllowed.current) return;
     const outgoing = replyTo ? `↪ ${replyTo.senderName.slice(0, 30)}: ${replyTo.text.slice(0, 60)}\n${content}` : content;
     if (outgoing.length > limits.chatMessage) { setSendError('Message is too long after adding the reply. Shorten your text.'); return; }
     sending.current = true;
@@ -145,12 +158,12 @@ function Conversation({ id }: { id: string }) {
     try {
       const result = await chatService.send(chat.id, outgoing, messageId);
       setPending((current) => current.filter((item) => item.id !== messageId));
-      if (result.ok) {
+      if (result.ok && accessAllowed.current) {
         setText('');
         setReplyTo(null);
         setMessages((current) => (current.some((m) => m.id === result.data.id) ? current : [...current, result.data]));
         void refresh();
-      } else {
+      } else if (!result.ok) {
         setSendError(result.error);
       }
     } finally {

@@ -4,6 +4,16 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'app/**'
+      - 'lib/**'
+      - 'components/**'
+      - 'constants/**'
+      - 'types/**'
+      - 'assets/**'
+      - 'package*.json'
+      - 'app.json'
+      - 'app.config.js'
+      - 'supabase/**'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
   push:
@@ -162,9 +172,10 @@ jobs:
           print("Verified Android APK container")
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: success()
         with:
-          name: VIBIN-test-APK
+          name: ${{ github.event_name == 'pull_request' && 'VIBIN-offline-PR-test-APK' || 'VIBIN-test-APK' }}
           path: ${{ runner.temp }}/VIBIN-test.apk
           retention-days: 14
           if-no-files-found: error
+

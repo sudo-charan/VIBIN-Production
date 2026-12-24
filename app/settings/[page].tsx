@@ -38,7 +38,7 @@ const pages: Record<string, { title: string; body: string; }> = {
   },
   'delete-account': {
     title: 'Delete account',
-    body: 'Request permanent account deletion. After verifying your password, your account is disabled and signed out. Final removal is pending the approved data retention and cleanup process; shared activities and safety history are not immediately erased.',
+    body: 'Request permanent account deletion. After verifying your password, your account is disabled and signed out. After review, we delete your profile, personal data and account, and anonymize necessary safety records. Hosted activities will be removed; messages you sent in other groups will have their content and sender removed.',
   },
   'change-password': {
     title: 'Change password',
@@ -208,3 +208,4 @@ const styles = StyleSheet.create({
   dialog: { backgroundColor: theme.surface, borderRadius: 18, padding: 20, gap: 12 },
   heading: { color: theme.text, fontSize: 20, fontWeight: '900' },
 });
+

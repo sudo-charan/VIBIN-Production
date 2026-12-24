@@ -1,0 +1,43 @@
+# Phase 2 backend and production stability
+
+## Account deletion policy
+
+Password re-verification only submits a deletion request and disables the account.
+A separate operator must individually review the request before the server may
+permanently delete it. The previously outstanding request is not approved,
+claimed, or processed by the migration.
+
+The approved retention policy is `retain_anonymized_safety`:
+- Hard-delete the Auth identity and cascade its profile, private preferences,
+  memberships, push tokens, hosted activities, polls, announcements, and other
+  associated account data.
+- In other hosts' chats, replace the deleted user's message body with
+  `[Deleted account]` and clear the sender reference.
+- Preserve only relevant structured safety report information; detach the
+  deleted user's reporter identity and replace target IDs referring to the
+  deleted account or its deleted content. Clear associated free-text details.
+- Remove the canonical avatar through the Storage API before deleting Auth.
+  Unexpected legacy objects require operator review; fail closed.
+- Review free-text copied by other users and data held outside the app database
+  separately. Backups/logs and provider retention follow their own lifecycle.
+
+The worker is service-only, requires an explicit request ID, and checks
+operator approval and an exclusive lease. Never expose its credential to
+clients or automate approval of pending requests. If cleanup fails, leave the
+account disabled, review the safe error code, and retry the approved request
+after the lease expires. No scheduled or bulk deletion job is introduced.
+
+## Validation gates
+
+- Local syntax, imports, TypeScript, lint, Jest, dependency compatibility and
+  credential checks.
+- A disposable database replay of migrations and synthetic transaction-rollback
+  authorization and deletion tests.
+- Offline PR Android build verifies native compilation; a backend-configured APK
+  and physical-device checks are distinct release gates.
+- Verify the matching Supabase migration and Edge Functions before merging.
+- Existing production dependency audit found three moderate and two high
+  remaining advisories from the SVG dependency chain without a compatible npm
+  fix. Do not force a breaking SDK downgrade.
+
+Never send real credentials, user records or device tokens to public CI.

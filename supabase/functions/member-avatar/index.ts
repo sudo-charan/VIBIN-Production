@@ -8,19 +8,16 @@ Deno.serve(async(request)=>{
  if(!url||!anon||!service)return json({error:'Server configuration missing'},503);
  try{
   const body=await request.json();
-  if(!body||typeof body.activityId!=='string'||typeof body.userId!=='string')return json({error:'Invalid request'},400);
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if(!body||typeof body.activityId!=='string'||typeof body.userId!=='string'||!uuid.test(body.activityId)||!uuid.test(body.userId))return json({error:'Invalid request'},400);
   const authClient=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${bearer}`}},auth:{persistSession:false}});
   const {data:auth,error:authError}=await authClient.auth.getUser(bearer);
   if(authError||!auth.user)return json({error:'Sign in required'},401);
-  const {data:person,error:visibilityError}=await authClient.rpc('get_activity_person',{p_activity_id:body.activityId,p_user_id:body.userId});
-  if(visibilityError||!person||person.id!==body.userId)return json({error:'Profile unavailable'},404);
+  const {data:path,error:visibilityError}=await authClient.rpc('get_member_avatar_path',{p_activity_id:body.activityId,p_user_id:body.userId});
+  if(visibilityError)return json({error:'Profile unavailable'},404);
+  if(path!==body.userId+'/avatar.jpg')return json({url:null});
   const admin=createClient(url,service,{auth:{persistSession:false}});
-  const {data:blocked,error:blocksError}=await admin.from('blocks').select('blocker_id').or(`and(blocker_id.eq.${auth.user.id},blocked_id.eq.${body.userId}),and(blocker_id.eq.${body.userId},blocked_id.eq.${auth.user.id})`).limit(1);
-  if(blocksError)return json({error:'Unable to check visibility'},503);
-  if(blocked?.length)return json({error:'Profile unavailable'},404);
-  const {data:profile,error}=await admin.from('profiles').select('avatar_path').eq('id',body.userId).eq('account_status','active').single();
-  if(error||!profile?.avatar_path||profile.avatar_path!==`${body.userId}/avatar.jpg`)return json({url:null});
-  const signed=await admin.storage.from('vibin-avatars').createSignedUrl(profile.avatar_path,120);
+  const signed=await admin.storage.from('vibin-avatars').createSignedUrl(path,120);
   if(signed.error||!signed.data?.signedUrl)return json({error:'Photo unavailable'},503);
   return json({url:signed.data.signedUrl});
  }catch{return json({error:'Invalid request'},400);}

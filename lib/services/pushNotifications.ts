@@ -28,7 +28,9 @@ export async function enablePushForUser(userId: string): Promise<void> {
   if (!permission.granted) throw new Error('Allow notifications in device settings to enable push messages.');
   const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
   if (!/^Expo(nent)?PushToken\[[^\]]+\]$/.test(token)) throw new Error('Push registration returned an invalid token.');
-  const { error } = await supabase.from('device_push_tokens').upsert({user_id:userId,token,platform:Platform.OS}, {onConflict:'user_id,token'});
+  const { data: identity, error: identityError } = await supabase.auth.getUser();
+  if (identityError || identity.user?.id !== userId) throw new Error('Sign in again before enabling notifications.');
+  const { error } = await supabase.rpc('register_device_push_token', { p_token: token, p_platform: Platform.OS });
   if (error) throw new Error('Could not save device notification registration.');
   await SecureStore.setItemAsync(`vibin-push-${userId}`,token).catch(()=>undefined);
 }
@@ -49,3 +51,4 @@ export async function disablePushForUser(userId: string): Promise<void> {
     await forgetPushToken(userId);
   } catch { throw new Error('Could not disable notifications for this device.'); }
 }
+

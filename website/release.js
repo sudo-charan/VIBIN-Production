@@ -1,0 +1,13 @@
+function selectRelease(release){
+  if(!release||release.draft||release.prerelease||typeof release.tag_name!=="string"||!/^v?\d+\.\d+\.\d+$/.test(release.tag_name)||!Array.isArray(release.assets))return null;
+  const candidates=release.assets.filter(a=>a&&a.state==="uploaded"&&a.size>0&&/^VIBIN(?:-v?\d+\.\d+\.\d+)?\.apk$/i.test(a.name)&&typeof a.browser_download_url==="string"&&a.browser_download_url.startsWith("https://github.com/sudo-charan/VIBIN-Production/releases/download/")&&a.browser_download_url.endsWith("/"+a.name));
+  if(candidates.length!==1)return null;
+  const asset=candidates[0];
+  const date=Date.parse(release.published_at);
+  if(!Number.isFinite(date))return null;
+  return {version:release.tag_name, date:new Date(date).toLocaleDateString("en-IN",{dateStyle:"medium",timeZone:"Asia/Kolkata"}),size:(asset.size/1024/1024).toFixed(1)+" MB",url:asset.browser_download_url};
+}
+const meta=document.querySelector("#release-meta"),msg=document.querySelector("#release-message"),link=document.querySelector("#apk-link"),check=document.querySelector("#check-release");
+function unavailable(title,detail){meta.textContent=title;msg.textContent=detail;link.hidden=true;link.removeAttribute("href");link.classList.add("disabled");link.setAttribute("aria-disabled","true");}
+async function refreshRelease(){check.disabled=true;check.textContent="Checking…";unavailable("Checking official releases…","Looking for the latest approved stable APK.");try{const response=await fetch("https://api.github.com/repos/sudo-charan/VIBIN-Production/releases/latest",{headers:{Accept:"application/vnd.github+json"},cache:"no-store",signal:AbortSignal.timeout(10000)});if(response.status===404){unavailable("Stable APK not yet available","No approved stable release has been published. Check back soon.");return;}if(!response.ok)throw new Error("release request");const release=selectRelease(await response.json());if(!release){unavailable("Stable APK not yet available","The latest release has no uniquely identified approved Android APK.");return;}meta.textContent=release.version+" · "+release.date+" · "+release.size;msg.textContent="Latest stable release · "+release.version;link.href=release.url;link.hidden=false;link.classList.remove("disabled");link.removeAttribute("aria-disabled");}catch{unavailable("Unable to check releases","Please try again or visit the official releases page.");}finally{check.disabled=false;check.textContent="Check for update ↻";}}
+check.addEventListener("click",refreshRelease);refreshRelease();

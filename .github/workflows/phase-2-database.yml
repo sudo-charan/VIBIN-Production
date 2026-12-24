@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'supabase/**'
+      - 'lib/services/changePassword.ts'
+      - 'scripts/test-local-auth.cjs'
       - '.github/workflows/phase-2-database.yml'
   workflow_dispatch:
 permissions:
@@ -33,6 +35,8 @@ jobs:
           for sql in supabase/tests/database/phase2_production_boundaries.sql supabase/tests/database/phase2_reviewed_deletion.sql; do
             psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$sql"
           done
+      - name: Test password changes against isolated Auth
+        run: node scripts/test-local-auth.cjs
       - name: Stop isolated stack
         if: always()
         run: npx --no-install supabase stop --no-backup

@@ -46,6 +46,13 @@ after the lease expires. No scheduled or bulk deletion job is introduced.
   supported authentication configuration. Keep email verification enabled. Google OAuth
   requires the project owner's Google client credentials configured in Supabase.
   Never commit provider credentials. No paid service is required for this test lane.
+- Supabase production password requirements now match the app's minimum eight
+  characters, including letters and digits. Logged-in users can verify their
+  existing VIBIN password and change it using an isolated, memory-only Auth session,
+  without email delivery. Forgotten passwords still require a functioning email
+  recovery provider/template. The isolated CI Auth test exercises real signup,
+  wrong-password rejection and successful password replacement using synthetic
+  local users only; the entire local stack is discarded after the run.
 - Verify the matching Supabase migration and Edge Functions before merging.
 - Existing production dependency audit found three moderate and two high
   remaining advisories from the SVG dependency chain without a compatible npm

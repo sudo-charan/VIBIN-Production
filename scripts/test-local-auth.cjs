@@ -3,7 +3,7 @@
 // This test may only target a disposable Supabase CLI stack on loopback.
 // No hosted project URL, credentials, or real users can enter this test.
 const assert = require('node:assert/strict');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, randomBytes, createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { createClient } = require('@supabase/supabase-js');
 
@@ -49,6 +49,57 @@ async function main() {
     const successful = await verify.signInWithPassword({ email, password: newPassword });
     assert.ok(!successful.error && successful.data.session && successful.data.user?.id === id, 'New password did not work');
     console.log('Local Auth: weak password rejected, fresh current-password change accepted, previous password rejected, replacement verified.');
+
+    // Email delivery is entirely local: read the default reset link from
+    // Mailpit without printing a link, code, password or token.
+    const verifier = randomBytes(32).toString('hex');
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    const callback = 'vibin-test://password-recovery';
+    const headers = { apikey: key, 'Content-Type': 'application/json' };
+    const send = await fetch(parsed.origin + '/auth/v1/recover?' + new URLSearchParams({ redirect_to: callback }), {
+      method: 'POST', headers, body: JSON.stringify({
+        email, code_challenge: challenge, code_challenge_method: 's256', gotrue_meta_security: {},
+      }),
+    });
+    assert.ok(send.ok, 'Local PKCE reset request failed');
+    const mail = 'http://127.0.0.1:54324/api/v1';
+    let message;
+    for (let attempt = 0; attempt < 20 && !message; attempt++) {
+      const listing = await fetch(mail + '/messages');
+      assert.ok(listing.ok, 'Local Mailpit unavailable');
+      message = (await listing.json()).messages?.find(m => m.To?.some(t => t.Address === email));
+      if (!message) await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    assert.ok(message?.ID, 'No local password reset email received');
+    const read = await fetch(mail + '/message/' + encodeURIComponent(message.ID));
+    assert.ok(read.ok, 'Local reset email unavailable');
+    const html = (await read.json()).HTML;
+    const href = typeof html === 'string' && html.match(/href=["']([^"']*\/auth\/v1\/verify[^"']*)["']/i)?.[1];
+    assert.ok(href, 'Default email must contain a verification link');
+    const link = new URL(href.replace(/&amp;/g, '&'));
+    assert.ok(link.origin === parsed.origin && link.pathname === '/auth/v1/verify', 'Reset link must point only to local Auth');
+    const redeemed = await fetch(link, { redirect: 'manual' });
+    const redirect = redeemed.headers.get('location');
+    assert.ok(redirect?.startsWith(callback + '?'), 'Reset link did not return to the expected app callback');
+    const code = new URL(redirect).searchParams.get('code');
+    assert.ok(code && /^[A-Za-z0-9_-]{1,512}$/.test(code), 'PKCE callback was not an authorization code');
+    const exchange = () => fetch(parsed.origin + '/auth/v1/token?grant_type=pkce', {
+      method: 'POST', headers, body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
+    });
+    const tokenResponse = await exchange();
+    assert.ok(tokenResponse.ok, 'Local PKCE exchange failed');
+    const { access_token, refresh_token } = await tokenResponse.json();
+    const recovery = await isolated.setSession({ access_token, refresh_token });
+    assert.ok(!recovery.error && recovery.data.session && recovery.data.user?.id === id, 'Recovery session did not match fixture account');
+    const resetPassword = 'Reset9-' + randomUUID();
+    const reset = await isolated.updateUser({ password: resetPassword });
+    assert.ok(!reset.error && reset.data.user?.id === id, 'Recovery password update failed');
+    assert.ok(!(await exchange()).ok, 'Recovery authorization code could be replayed');
+    await isolated.signOut({ scope: 'local' });
+    assert.ok((await verify.signInWithPassword({ email, password: newPassword })).error, 'Pre-reset password was still accepted');
+    const confirmed = await verify.signInWithPassword({ email, password: resetPassword });
+    assert.ok(!confirmed.error && confirmed.data.user?.id === id, 'Password from email recovery did not work');
+    console.log('Local Auth: default recovery email, PKCE exchange, one-time callback and replacement password verified.');
   } finally {
     await Promise.all([mainAuth, isolated, verify].map(auth => auth.signOut({ scope: 'local' }).catch(() => undefined)));
   }

@@ -124,6 +124,7 @@ jobs:
           const fs = require('node:fs');
           const app = require('./app.json');
           app.expo.name = 'VIBIN Test';
+          app.expo.scheme = 'vibin-test';
           app.expo.android.package = 'com.sudocharan.vibin.preview';
           fs.writeFileSync('app.json', JSON.stringify(app));
           NODE
@@ -173,6 +174,9 @@ jobs:
           apksigner verify VIBIN-test.apk
           aapt2 dump badging VIBIN-test.apk > apk-badging.txt
           grep -Fq "package: name='com.sudocharan.vibin.preview'" apk-badging.txt
+          aapt2 dump xmltree --file AndroidManifest.xml VIBIN-test.apk > apk-manifest.txt
+          grep -Eq 'android:scheme.*"vibin-test"' apk-manifest.txt
+          if grep -Eq 'android:scheme.*"vibin"' apk-manifest.txt; then exit 1; fi
           python3 - <<'PY'
           import zipfile
           with zipfile.ZipFile("VIBIN-test.apk") as z:

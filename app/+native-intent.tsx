@@ -1,5 +1,8 @@
-// The active WebBrowser session consumes the authorization response. Never put
-// the temporary code in Expo Router history or navigate on an unsolicited link.
+import { captureRecoveryCallback } from '@/lib/authCallback';
+
 export function redirectSystemPath({ path }: { path: string; initial: boolean }) {
-  return /^vibin:\/\/google-callback(?:[/?#]|$)/i.test(path) ? null : path;
+  if (captureRecoveryCallback(path)) return '/password-recovery';
+  // The active WebBrowser session consumes Google's callback.
+  if (/^vibin(?:-test)?:\/\/google-callback(?:[/?#]|$)/i.test(path)) return null;
+  return path;
 }

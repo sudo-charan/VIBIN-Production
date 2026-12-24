@@ -1,3 +1,4 @@
+import { CurrentPasswordForm } from '@/components/auth/CurrentPasswordForm';
 import { GooglePasswordForm } from '@/components/auth/GooglePasswordForm';
 import { RecoveryForm } from '@/components/auth/RecoveryForm';
 import { updateNotifications } from '@/lib/services/notificationSession';
@@ -10,6 +11,7 @@ import { theme } from '@/constants/theme';
 import { useAppState } from '@/components/AppState';
 import { setActivityRemindersEnabled, syncActivityReminders } from '@/lib/services/activityReminders';
 import { deleteOwnAccount } from '@/lib/services/accountDeletion';
+import { formatAuthError } from '@/lib/authValidation';
 import { enablePushForUser, disablePushForUser } from '@/lib/services/pushNotifications';
 const pages: Record<string, { title: string; body: string; }> = {
   help: {
@@ -38,7 +40,7 @@ const pages: Record<string, { title: string; body: string; }> = {
   },
   'delete-account': {
     title: 'Delete account',
-    body: 'Request permanent account deletion. After verifying your password, your account is disabled and signed out. Final removal is pending the approved data retention and cleanup process; shared activities and safety history are not immediately erased.',
+    body: 'Request permanent account deletion. After verifying your password, your account is disabled and signed out. After review, we delete your profile, personal data and account, and anonymize necessary safety records. Hosted activities will be removed; messages you sent in other groups will have their content and sender removed.',
   },
   'change-password': {
     title: 'Change password',
@@ -66,8 +68,8 @@ export default function SettingsInfoScreen() {
     try {
       await sendPasswordReset(email);
       setMessage('If your account can receive password reset emails, check your inbox for instructions.');
-    } catch {
-      setMessage('Could not send the reset request. Try again later.');
+    } catch (error) {
+      setMessage(formatAuthError(error) + ' If you know your current password, use the direct password change option.');
     } finally {
       setBusy(false);
     }
@@ -125,6 +127,7 @@ export default function SettingsInfoScreen() {
         ) : null}
         {page === 'change-password' ? (
           <>
+            {session?.user.email && <CurrentPasswordForm key={session.user.id} userId={session.user.id} email={session.user.email} busy={busy} setBusy={setBusy} />}
             {linkedGoogle && session && <GooglePasswordForm userId={session.user.id} busy={busy} setBusy={setBusy} />}
             <Text style={styles.emailValue}>{session?.user.email ?? 'No signed-in email found'}</Text>
             <Pressable
@@ -208,3 +211,4 @@ const styles = StyleSheet.create({
   dialog: { backgroundColor: theme.surface, borderRadius: 18, padding: 20, gap: 12 },
   heading: { color: theme.text, fontSize: 20, fontWeight: '900' },
 });
+

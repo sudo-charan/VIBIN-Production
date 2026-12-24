@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { isApprovedDevelopmentSupabaseTarget } from "@/lib/supabaseEnvironment";
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Bell, Settings2 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +9,11 @@ import { useAppState } from '@/components/AppState';
 import { theme } from '@/constants/theme';
 
 export default function NotificationsScreen() {
+  const { userId } = useAppState();
+  return <NotificationsContent key={userId} />;
+}
+
+function NotificationsContent() {
   const { chats, userId } = useAppState();
   type Notice = { id: string; activity_id: string; kind: string; created_at: string; read_at: string | null; };
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -27,8 +32,9 @@ export default function NotificationsScreen() {
     };
     const channel = client.channel(`inbox-screen-${userId}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'membership_notifications', filter: `user_id=eq.${userId}` }, () => void load()).subscribe(status => { if (status === 'SUBSCRIBED') void load(); });
     void load();
-    const timer = setInterval(() => void load(), 60000);
-    return () => { active = false; clearInterval(timer); void client.removeChannel(channel); };
+    const timer = setInterval(() => { if (AppState.currentState === 'active') void load(); }, 60000);
+    const appState = AppState.addEventListener('change', state => { if (state === 'active') void load(); });
+    return () => { active = false; clearInterval(timer); appState.remove(); void client.removeChannel(channel); };
   }, [userId]);
   const updates = [
     ...notices.map(n => ({ id: n.id, title: ({ join_request: 'New join request', approved: 'Membership approved', rejected: 'Membership rejected', cancelled: 'Membership cancelled' } as Record<string, string>)[n.kind] ?? 'Membership update', body: new Date(n.created_at).toLocaleString() + (n.read_at ? '' : ' · New'), activityId: n.activity_id, notice: true })),
@@ -39,6 +45,10 @@ export default function NotificationsScreen() {
       const read_at = new Date().toISOString();
       const result = await supabase.from('membership_notifications').update({ read_at }).eq('id', item.id).eq('user_id', userId);
       if (!result.error) setNotices(old => old.map(n => n.id === item.id ? { ...n, read_at } : n));
+    }
+    if (!item.notice) {
+      const chat = chats.find(c => c.activityId === item.activityId);
+      if (chat) { router.push({ pathname: '/chat/[id]', params: { id: chat.id } }); return; }
     }
     router.push({ pathname: '/activity/[id]', params: { id: item.activityId } });
   };
@@ -96,3 +106,4 @@ const styles = StyleSheet.create({
   emptyTitle: { color: theme.text, fontSize: 19, fontWeight: '900' },
   emptyCopy: { color: theme.secondaryText, textAlign: 'center', lineHeight: 21 },
 });
+

@@ -11,10 +11,10 @@ UPDATE public.profiles
 SET account_status = CASE WHEN id = '10000000-0000-4000-8000-000000000006' THEN 'suspended' ELSE 'active' END,
     username = 'user' || right(id::text, 1),
     display_name = 'User ' || right(id::text, 1)
-WHERE id <> '10000000-0000-4000-8000-000000000005';
+WHERE id IN ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000006');
 INSERT INTO public.profile_private (user_id, age_eligible_at, age_check_method, age_policy_version)
 SELECT id, now(), 'dob_self_attested', 'india_18_plus_v1'
-FROM public.profiles WHERE id <> '10000000-0000-4000-8000-000000000005';
+FROM public.profiles WHERE id IN ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000006');
 
 CREATE FUNCTION pg_temp.as_user(n integer) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
@@ -31,7 +31,7 @@ SELECT pg_temp.as_user(2);
 SELECT throws_ok('SELECT * FROM public.activities', '42501', NULL, 'authenticated cannot read activities directly');
 SELECT throws_ok('SELECT * FROM public.activity_locations', '42501', NULL, 'authenticated cannot read exact venues directly');
 SELECT throws_ok('SELECT * FROM public.activity_members', '42501', NULL, 'authenticated cannot read memberships directly');
-SELECT throws_ok('SELECT * FROM public.activity_messages', '42501', NULL, 'authenticated cannot read messages directly');
+SELECT is_empty('SELECT id FROM public.activity_messages', 'authenticated nonmembers see no messages through realtime RLS');
 SELECT throws_ok('SELECT * FROM public.reports', '42501', NULL, 'authenticated cannot read reports');
 SELECT throws_ok('SELECT * FROM public.blocks', '42501', NULL, 'authenticated cannot read blocks directly');
 SELECT throws_ok('INSERT INTO public.activity_messages (id, activity_id, body) VALUES (gen_random_uuid(), gen_random_uuid(), ''x'')',
@@ -306,3 +306,4 @@ SELECT throws_ok($$SELECT public.create_activity(gen_random_uuid(), 'One too man
 
 SELECT * FROM finish();
 ROLLBACK;
+

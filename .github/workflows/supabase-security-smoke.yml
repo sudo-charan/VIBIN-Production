@@ -2,6 +2,13 @@ name: Supabase security smoke checks
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/**'
+      - 'lib/**'
+      - 'app/**'
+      - '.github/workflows/supabase-security-smoke.yml'
   push:
     branches: [main]
     paths:
@@ -13,13 +20,15 @@ permissions: {}
 
 jobs:
   test-public-boundaries:
+    # Never grant a fork pull request access to repository secrets.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Verify unauthenticated access is denied
         shell: bash
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_URL: https://neuicyvxcsntpiazbjlr.supabase.co
           # Publishable client key is provided through Actions secrets; never commit its value.
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
@@ -50,13 +59,25 @@ jobs:
           else:
               assert status in (401,403), 'Unexpected profile response status'
           print('Anonymous profile access: no rows exposed')
-          for func in ('delete-account','member-avatar'):
+          for func in ('delete-account','member-avatar','finalize-account-deletion'):
               status,_=request('/functions/v1/'+func,'POST',{})
               assert status in (401,403),f'{func} unexpectedly accepted unauthenticated request: {status}'
               print(func+': requires authentication')
+          status,body=request('/auth/v1/settings')
+          assert status==200, 'Auth configuration endpoint unavailable'
+          settings=json.loads(body)
+          flags=settings.get('external',{})
+          assert flags.get('email') is True, 'Email auth is not enabled'
+          print('Email auth enabled; Google provider enabled:', flags.get('google') is True)
+          print('Auth settings reachable with the actual public client key')
           # New social RPCs must not be accessible without an authenticated token.
           fake='00000000-0000-4000-8000-000000000001'
           social_rpcs={
+              'claim_reviewed_deletion': {'p_request':fake,'p_lease':fake},
+              'prepare_reviewed_deletion': {'p_request':fake,'p_lease':fake},
+              'get_member_avatar_path': {'p_activity_id':fake,'p_user_id':fake},
+              'register_device_push_token': {'p_token':'invalid-test-token','p_platform':'android'},
+
               'list_saved_activity_ids': {},
               'list_activity_social': {'aid':fake},
               'list_message_reactions': {'aid':fake},
@@ -75,3 +96,4 @@ jobs:
           assert status in (401,403,503),f'dispatch-push unexpectedly permitted public invocation: {status}'
           print('Push dispatcher: anonymous invocation denied or not configured')
           PY
+

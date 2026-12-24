@@ -66,5 +66,10 @@
       "**/__tests__/**/*.test.tsx"
     ]
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "11.0.22"
+    }
+  }
 }

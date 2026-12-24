@@ -609,8 +609,8 @@ SET CONSTRAINTS profile_private_dob_cleared_at_commit IMMEDIATE;
 SET CONSTRAINTS profile_private_dob_cleared_at_commit DEFERRED;
 SELECT is(
     (SELECT p.username FROM public.profiles AS p WHERE p.id = '10000000-0000-4000-8000-000000000001'),
-    'alice',
-    'an eligible user can read another eligible public profile'
+    NULL,
+    'an eligible user cannot enumerate another account profile directly'
 );
 RESET ROLE;
 SELECT is(
@@ -622,8 +622,8 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 SELECT is(
     (SELECT p.username FROM public.profiles AS p WHERE p.id = '10000000-0000-4000-8000-000000000002'),
-    'bob',
-    'cross-user profile visibility works in both directions'
+    NULL,
+    'direct profile isolation works in both directions'
 );
 RESET ROLE;
 
@@ -802,3 +802,4 @@ SELECT is_empty(
 
 SELECT * FROM finish();
 ROLLBACK;
+
